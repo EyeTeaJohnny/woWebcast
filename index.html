@@ -236,7 +236,7 @@
             line-height: 1.5;
         }
 
-        /* Server Configuration */
+        /* Server Configuration BWi standalone server*/
         .server-config {
             width: 100%;
             max-width: 630px;
@@ -1002,7 +1002,7 @@
             opacity: 0.5;
         }
 
-        /* Viewer Screen */
+        /* Viewer Screen BWi user view*/
         .viewer-container {
             max-width: 1200px;
             margin: 0 auto;
@@ -1132,7 +1132,7 @@
             color: var(--danger);
         }
 
-        /* My Stream Preview (for viewer streaming to host) */
+        /* My Stream Preview (for BWi viewer streaming to host) */
         .my-stream-preview {
             background: var(--bg-secondary);
             border: 1px solid var(--border-color);
@@ -1765,7 +1765,7 @@
                         </div>
                     </div>
 
-                    <!-- Session Info -->
+                    <!-- BWi Session Info -->
                     <div class="sidebar-panel">
                         <div class="panel-header">
                             <h3>ℹ️ Session Info</h3>
@@ -1787,7 +1787,7 @@
 
     <script>
         // ==========================================
-        // WebCast - P2P Multicast Streaming Application
+        // WebCast - a WOSTR standalone P2P Multicast Streaming Application
         // ==========================================
 
         // Configuration
@@ -1873,7 +1873,7 @@
             setTimeout(() => toast.remove(), 4000);
         }
 
-        // Server URL configuration
+        // BWi Server URL configuration
         function setServerUrl() {
             const input = document.getElementById('serverUrlInput');
             const url = input.value.trim();
@@ -1966,7 +1966,7 @@
         }
 
         // ==========================================
-        // Signaling - WebSocket with BroadcastChannel fallback
+        // BWi Signaling - WebSocket with BroadcastChannel fallback
         // ==========================================
         
         // Get WebSocket URL based on current page URL
@@ -2102,7 +2102,7 @@
                                 role: this.role
                             }));
                             
-                            // Send queued messages
+                            // BWi Send queued messages
                             this.messageQueue.forEach(msg => this._sendWs(msg.type, msg.data, msg.to));
                             this.messageQueue = [];
                             
@@ -2311,7 +2311,7 @@
         }
 
         // ==========================================
-        // Host Functions
+        // BWi Host Functions
         // ==========================================
 
         async function initHost() {
@@ -3987,7 +3987,7 @@
             }
         }
 
-        // Switch host tab and show appropriate controls
+        // BWi Switch host tab and show appropriate controls
         function switchHostTab(tabId) {
             const previousTab = state.activeTab;
             state.activeTab = tabId;
@@ -4067,7 +4067,7 @@
                         });
                     }
                     
-                    // Show this viewer's video
+                    // BWEntertained Show this viewer's video
                     viewerVideo.style.visibility = 'visible';
                     viewerVideo.style.position = 'relative';
                     viewerVideo.style.display = 'block';
