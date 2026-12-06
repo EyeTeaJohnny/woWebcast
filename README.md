@@ -5,7 +5,7 @@
 2. [Architecture & Technology Stack](#architecture--technology-stack)
 3. [Feature Set](#feature-set)
 4. [User Roles & Capabilities](#user-roles--capabilities)
-5. [Running From Folder](#Running From Folder)
+5. [Running From Folder](#running-from-folder)
 6. [UI/UX Flow](#uiux-flow)
 7. [Integration Guide](#integration-guide)
 8. [Authentication Integration](#authentication-integration)
@@ -255,6 +255,7 @@ When host relays another viewer's stream:
 
 ---
 ## Running From Folder
+
 ### Ensure you have npm package manager and node installed:
 ### START WEBCAST signaling server directly from folder with: npm install ws && npm install && node signaling-server.js 3000 (or nay port number you choose that is free/open on your system).
 
