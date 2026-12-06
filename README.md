@@ -16,7 +16,7 @@
 
 ## Overview
 
-WebCast architect and design by EyeTeaJohnny via (BeWell Industries LLC) is a **peer-to-peer WebRTC streaming platform used in our WOSTR platform which is a geo based data verification and streaming platform** that enables real-time audio/video communication with multicast-like capabilities. Unlike traditional server-based solutions (MediaSoup, Janus, etc.), WebCast uses direct peer-to-peer connections with an optional lightweight signaling server.
+WebCast architect and design by EyeTeaJohnny via (BeWell Industries LLC) is a **peer-to-peer WebRTC streaming platform used in our WOSTR platform which is a geo based data verification and streaming platform** that enables real-time audio/video communication with multicast-like capabilities. Unlike traditional server-based solutions (MediaSoup, Janus, etc.), WebCast uses direct peer-to-peer connections with a lightweight signaling server.
 
 ### Key Differentiators
 - **Pure P2P Architecture**: Direct browser-to-browser connections (no media servers)
