@@ -1,0 +1,4467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebCast - P2P Multicast Streaming</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0a0a0f;
+            --bg-secondary: #12121a;
+            --bg-tertiary: #1a1a25;
+            --accent-primary: #00ff88;
+            --accent-secondary: #ff0066;
+            --accent-tertiary: #00ccff;
+            --text-primary: #ffffff;
+            --text-secondary: #888899;
+            --border-color: #2a2a3a;
+            --glass-bg: rgba(18, 18, 26, 0.85);
+            --success: #00ff88;
+            --warning: #ffaa00;
+            --danger: #ff0066;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Space Mono', monospace;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Animated background */
+        .bg-grid {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(0, 255, 136, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 255, 136, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .bg-glow {
+            position: fixed;
+            width: 600px;
+            height: 600px;
+            border-radius: 50%;
+            filter: blur(150px);
+            opacity: 0.15;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .bg-glow-1 {
+            top: -200px;
+            left: -200px;
+            background: var(--accent-primary);
+            animation: float 20s ease-in-out infinite;
+        }
+
+        .bg-glow-2 {
+            bottom: -200px;
+            right: -200px;
+            background: var(--accent-secondary);
+            animation: float 25s ease-in-out infinite reverse;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translate(0, 0); }
+            50% { transform: translate(100px, 50px); }
+        }
+
+        /* Main container */
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 20px;
+            min-height: 100vh;
+        }
+
+        /* Header */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 0;
+            border-bottom: 1px solid var(--border-color);
+            margin-bottom: 30px;
+        }
+
+        .logo {
+            font-family: 'Syne', sans-serif;
+            font-size: 2rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--accent-primary), var(--accent-tertiary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: -1px;
+        }
+
+        .logo-sub {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            letter-spacing: 3px;
+            text-transform: uppercase;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 20px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 30px;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--accent-primary);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        .status-dot.offline {
+            background: var(--text-secondary);
+            animation: none;
+        }
+
+        .status-dot.streaming {
+            background: var(--accent-secondary);
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+        }
+
+        /* Role Selection Screen */
+        .screen {
+            display: none;
+            animation: fadeIn 0.5s ease;
+        }
+
+        .screen.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .role-selection {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 70vh;
+            gap: 40px;
+        }
+
+        .role-title {
+            font-family: 'Syne', sans-serif;
+            font-size: 3rem;
+            font-weight: 700;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        .role-subtitle {
+            color: var(--text-secondary);
+            text-align: center;
+            max-width: 500px;
+            line-height: 1.6;
+        }
+
+        .role-cards {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .role-card {
+            width: 300px;
+            padding: 40px;
+            background: var(--bg-secondary);
+            border: 2px solid var(--border-color);
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+        }
+
+        .role-card:hover {
+            border-color: var(--accent-primary);
+            transform: translateY(-5px);
+            box-shadow: 0 20px 60px rgba(0, 255, 136, 0.1);
+        }
+
+        .role-card.host:hover {
+            border-color: var(--accent-secondary);
+            box-shadow: 0 20px 60px rgba(255, 0, 102, 0.1);
+        }
+
+        .role-icon {
+            font-size: 4rem;
+            margin-bottom: 20px;
+        }
+
+        .role-card h3 {
+            font-family: 'Syne', sans-serif;
+            font-size: 1.5rem;
+            margin-bottom: 10px;
+        }
+
+        .role-card p {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            line-height: 1.5;
+        }
+
+        /* Server Configuration */
+        .server-config {
+            width: 100%;
+            max-width: 630px;
+            margin-top: 20px;
+        }
+
+        .server-config details {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 15px 20px;
+        }
+
+        .server-config summary {
+            cursor: pointer;
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            list-style: none;
+        }
+
+        .server-config summary::-webkit-details-marker {
+            display: none;
+        }
+
+        .server-config-content {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .server-config-content p {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            margin-bottom: 10px;
+        }
+
+        .server-input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+
+        .server-input-group input {
+            flex: 1;
+            padding: 10px 15px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-family: 'Space Mono', monospace;
+            font-size: 0.85rem;
+        }
+
+        .server-input-group input:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+        }
+
+        .server-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px;
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            font-size: 0.8rem !important;
+        }
+
+        .server-status.connected {
+            background: rgba(0, 255, 136, 0.1);
+            border: 1px solid var(--success);
+        }
+
+        .server-help {
+            margin-top: 10px;
+            padding: 10px;
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            font-size: 0.75rem !important;
+        }
+
+        .server-help code {
+            display: block;
+            margin-top: 5px;
+            padding: 8px;
+            background: var(--bg-primary);
+            border-radius: 4px;
+            font-family: 'Space Mono', monospace;
+            font-size: 0.7rem;
+            word-break: break-all;
+        }
+
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 10px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: 'Space Mono', monospace;
+            transition: all 0.2s;
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--accent-primary);
+            background: rgba(0, 255, 136, 0.1);
+        }
+
+        /* Host Screen */
+        .host-container {
+            display: grid;
+            grid-template-columns: 1fr 350px;
+            gap: 20px;
+        }
+
+        @media (max-width: 1200px) {
+            .host-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* Session Info Bar */
+        .session-bar {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            padding: 15px 25px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 15px;
+            flex-wrap: wrap;
+        }
+
+        .session-id-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex: 1;
+        }
+
+        .session-label {
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .session-id {
+            font-family: 'Space Mono', monospace;
+            font-size: 1.1rem;
+            color: var(--accent-primary);
+            background: var(--bg-tertiary);
+            padding: 8px 15px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .copy-btn {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-primary);
+            padding: 8px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-family: 'Space Mono', monospace;
+            font-size: 0.8rem;
+        }
+
+        .copy-btn:hover {
+            background: var(--accent-primary);
+            color: var(--bg-primary);
+            border-color: var(--accent-primary);
+        }
+
+        .viewer-count {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--accent-tertiary);
+        }
+
+        /* User Profile Display */
+        .user-profile {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 15px;
+            background: var(--bg-tertiary);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+        }
+
+        .user-avatar {
+            font-size: 1.2rem;
+        }
+
+        .user-name {
+            font-family: 'Space Mono', monospace;
+            font-weight: 600;
+            color: var(--text-primary);
+            font-size: 0.9rem;
+        }
+
+        .user-role-badge {
+            font-size: 0.65rem;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        .user-role-badge.host {
+            background: var(--accent-primary);
+            color: var(--bg-primary);
+        }
+
+        .user-role-badge.viewer {
+            background: var(--accent-secondary);
+            color: var(--bg-primary);
+        }
+
+        .viewer-session-bar {
+            margin: 0 20px 15px 20px;
+        }
+
+        .connection-status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 15px;
+            background: var(--bg-tertiary);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+        }
+
+        .connection-status .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--accent-secondary);
+            animation: pulse-dot 2s infinite;
+        }
+
+        .connection-status .status-text {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        /* Video Player Area */
+        .player-section {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        .player-tabs {
+            display: flex;
+            border-bottom: 1px solid var(--border-color);
+            overflow-x: auto;
+        }
+
+        .player-tab {
+            padding: 15px 25px;
+            background: transparent;
+            border: none;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-family: 'Space Mono', monospace;
+            font-size: 0.85rem;
+            transition: all 0.2s;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 2px solid transparent;
+        }
+
+        .player-tab.active {
+            color: var(--accent-primary);
+            border-bottom-color: var(--accent-primary);
+            background: rgba(0, 255, 136, 0.05);
+        }
+
+        .player-tab .close-tab {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--danger);
+            color: white;
+            border: none;
+            cursor: pointer;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .player-tab:hover .close-tab {
+            opacity: 1;
+        }
+
+        .player-content {
+            position: relative;
+            aspect-ratio: 16/9;
+            background: var(--bg-primary);
+            overflow: hidden;
+        }
+
+        .player-content video {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .player-content .viewer-video-element {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        }
+
+        .player-placeholder {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            color: var(--text-secondary);
+        }
+
+        .player-placeholder-icon {
+            font-size: 4rem;
+            opacity: 0.3;
+        }
+
+        /* Media Controls */
+        .media-controls {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 15px 20px;
+            background: var(--bg-tertiary);
+            border-top: 1px solid var(--border-color);
+            flex-wrap: wrap;
+            position: relative;
+            z-index: 10;
+        }
+
+        .media-controls.viewer-controls {
+            background: rgba(0, 204, 255, 0.05);
+            border-color: rgba(0, 204, 255, 0.2);
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .control-group-label {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            min-width: 60px;
+        }
+
+        .control-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 1px solid var(--border-color);
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            transition: all 0.2s;
+            pointer-events: auto;
+            user-select: none;
+        }
+
+        .control-btn:hover {
+            background: var(--bg-tertiary);
+            border-color: var(--accent-primary);
+        }
+
+        .control-btn.active {
+            background: var(--accent-primary);
+            color: var(--bg-primary);
+            border-color: var(--accent-primary);
+        }
+
+        .control-btn.muted {
+            background: var(--danger);
+            border-color: var(--danger);
+            color: white;
+        }
+
+        .control-btn.small {
+            width: 32px;
+            height: 32px;
+            font-size: 0.9rem;
+        }
+
+        .volume-slider {
+            width: 100px;
+            height: 6px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: var(--border-color);
+            border-radius: 3px;
+            cursor: pointer;
+        }
+
+        .volume-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--accent-primary);
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        .volume-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        .volume-slider::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--accent-primary);
+            cursor: pointer;
+            border: none;
+        }
+
+        .control-divider {
+            width: 1px;
+            height: 30px;
+            background: var(--border-color);
+            margin: 0 5px;
+        }
+
+        .stream-indicator {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            background: rgba(255, 0, 102, 0.1);
+            border: 1px solid var(--accent-secondary);
+            border-radius: 20px;
+            font-size: 0.75rem;
+            color: var(--accent-secondary);
+        }
+
+        .stream-indicator .pulse-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--accent-secondary);
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+        }
+
+        .controls-label {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            padding: 4px 10px;
+            background: var(--bg-secondary);
+            border-radius: 4px;
+            margin-left: auto;
+        }
+
+        /* Timeline Controls */
+        .timeline-group {
+            gap: 8px;
+        }
+
+        .timeline-slider {
+            flex: 1;
+            height: 6px;
+            -webkit-appearance: none;
+            appearance: none;
+            background: var(--border-color);
+            border-radius: 3px;
+            cursor: pointer;
+            min-width: 100px;
+        }
+
+        .timeline-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--accent-tertiary);
+            cursor: pointer;
+            transition: transform 0.1s;
+        }
+
+        .timeline-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.3);
+        }
+
+        .timeline-slider::-moz-range-thumb {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            background: var(--accent-tertiary);
+            cursor: pointer;
+            border: none;
+        }
+
+        .time-display {
+            font-size: 0.7rem;
+            color: var(--text-secondary);
+            font-family: 'Space Mono', monospace;
+            min-width: 35px;
+        }
+
+        /* Source Controls */
+        .source-controls {
+            padding: 20px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .source-controls h4 {
+            font-family: 'Syne', sans-serif;
+            margin-bottom: 15px;
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .source-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+        }
+
+        .source-item {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .source-item label {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .source-item select,
+        .source-item input[type="text"],
+        .source-item input[type="file"] {
+            padding: 10px 15px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-family: 'Space Mono', monospace;
+            font-size: 0.85rem;
+        }
+
+        .source-item select:focus,
+        .source-item input:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+        }
+
+        .source-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 10px;
+            font-family: 'Space Mono', monospace;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: var(--accent-primary);
+            color: var(--bg-primary);
+        }
+
+        .btn-primary:hover {
+            background: #00cc6e;
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--accent-primary);
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #cc0052;
+        }
+
+        /* Sidebar - Request Queue */
+        .sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .sidebar-panel {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 15px;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            padding: 15px 20px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .panel-header h3 {
+            font-family: 'Syne', sans-serif;
+            font-size: 1rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .badge {
+            background: var(--accent-secondary);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 0.75rem;
+        }
+
+        .panel-content {
+            padding: 15px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .request-item {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 10px;
+        }
+
+        .request-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .request-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .request-user {
+            font-weight: 600;
+            color: var(--accent-tertiary);
+        }
+
+        .request-type {
+            font-size: 0.75rem;
+            padding: 3px 8px;
+            background: var(--bg-secondary);
+            border-radius: 5px;
+            color: var(--text-secondary);
+        }
+
+        .request-type.audio {
+            color: var(--accent-primary);
+        }
+
+        .request-type.video {
+            color: var(--accent-secondary);
+        }
+
+        .request-type.both {
+            color: var(--accent-tertiary);
+        }
+
+        .request-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .request-btn {
+            flex: 1;
+            padding: 8px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: 'Space Mono', monospace;
+            font-size: 0.75rem;
+            transition: all 0.2s;
+        }
+
+        .request-btn.accept {
+            background: var(--success);
+            color: var(--bg-primary);
+        }
+
+        .request-btn.reject {
+            background: var(--danger);
+            color: white;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 30px;
+            color: var(--text-secondary);
+        }
+
+        .empty-state-icon {
+            font-size: 2rem;
+            margin-bottom: 10px;
+            opacity: 0.5;
+        }
+
+        /* Viewer Screen */
+        .viewer-container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .join-form {
+            max-width: 500px;
+            margin: 0 auto;
+            padding: 40px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+        }
+
+        .join-form h2 {
+            font-family: 'Syne', sans-serif;
+            margin-bottom: 10px;
+        }
+
+        .join-form p {
+            color: var(--text-secondary);
+            margin-bottom: 25px;
+            font-size: 0.9rem;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 15px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            color: var(--text-primary);
+            font-family: 'Space Mono', monospace;
+            font-size: 1rem;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: var(--accent-primary);
+        }
+
+        /* Viewer Stream View */
+        .viewer-stream-container {
+            display: grid;
+            grid-template-columns: 1fr 350px;
+            gap: 20px;
+        }
+
+        @media (max-width: 1000px) {
+            .viewer-stream-container {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .viewer-player {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        .viewer-sidebar {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .request-form {
+            padding: 20px;
+        }
+
+        .request-form h4 {
+            font-family: 'Syne', sans-serif;
+            margin-bottom: 15px;
+        }
+
+        .checkbox-group {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 15px;
+        }
+
+        .checkbox-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+        }
+
+        .checkbox-item input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: var(--accent-primary);
+        }
+
+        .request-status {
+            padding: 15px;
+            background: var(--bg-tertiary);
+            border-radius: 10px;
+            text-align: center;
+            margin-top: 15px;
+        }
+
+        .request-status.pending {
+            border: 1px solid var(--warning);
+            color: var(--warning);
+        }
+
+        .request-status.approved {
+            border: 1px solid var(--success);
+            color: var(--success);
+        }
+
+        .request-status.rejected {
+            border: 1px solid var(--danger);
+            color: var(--danger);
+        }
+
+        /* My Stream Preview (for viewer streaming to host) */
+        .my-stream-preview {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 15px;
+            overflow: hidden;
+        }
+
+        .my-stream-preview video {
+            width: 100%;
+            aspect-ratio: 16/9;
+            object-fit: cover;
+            background: var(--bg-primary);
+        }
+
+        .my-stream-controls {
+            padding: 15px;
+            display: flex;
+            gap: 10px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        /* Toast Notifications */
+        .toast-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: none;
+        }
+
+        .toast {
+            padding: 15px 25px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            animation: slideIn 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            pointer-events: auto;
+        }
+
+        .toast.success {
+            border-color: var(--success);
+        }
+
+        .toast.error {
+            border-color: var(--danger);
+        }
+
+        .toast.info {
+            border-color: var(--accent-tertiary);
+        }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        /* Active Viewers List */
+        .viewer-list {
+            list-style: none;
+        }
+
+        .viewer-list-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px;
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            margin-bottom: 8px;
+        }
+
+        .viewer-list-item .viewer-name {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .viewer-list-item .viewer-status {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--success);
+        }
+
+        .viewer-list-item .viewer-streaming {
+            background: var(--accent-secondary);
+            animation: pulse 1s infinite;
+        }
+
+        /* Back button */
+        .back-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-secondary);
+            text-decoration: none;
+            margin-bottom: 20px;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .back-btn:hover {
+            color: var(--accent-primary);
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .role-title {
+                font-size: 2rem;
+            }
+
+            .role-card {
+                width: 100%;
+                max-width: 300px;
+            }
+
+            .session-bar {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+
+            .source-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-primary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-secondary);
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-grid"></div>
+    <div class="bg-glow bg-glow-1"></div>
+    <div class="bg-glow bg-glow-2"></div>
+
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div>
+                <div class="logo">WEBCAST</div>
+                <div class="logo-sub">P2P Multicast Streaming</div>
+            </div>
+            <div class="status-indicator">
+                <div class="status-dot" id="connectionStatus"></div>
+                <span id="connectionText">Ready</span>
+            </div>
+        </header>
+
+        <!-- Role Selection Screen -->
+        <div id="roleScreen" class="screen active">
+            <div class="role-selection">
+                <div>
+                    <h1 class="role-title">Choose Your Role</h1>
+                    <p class="role-subtitle">WebCast enables peer-to-peer streaming with multicast-like capabilities. Select how you want to participate.</p>
+                </div>
+                <div class="role-cards">
+                    <div class="role-card host" onclick="selectRole('host')">
+                        <div class="role-icon">📡</div>
+                        <h3>Host</h3>
+                        <p>Start a new streaming session. Share your screen, camera, microphone, or media files with viewers.</p>
+                    </div>
+                    <div class="role-card" onclick="selectRole('viewer')">
+                        <div class="role-icon">👁️</div>
+                        <h3>Viewer</h3>
+                        <p>Join an existing stream using a session ID. Request to share your own media with the host.</p>
+                    </div>
+                </div>
+                
+                <!-- Server Configuration -->
+                <div class="server-config">
+                    <details>
+                        <summary>⚙️ Server Settings</summary>
+                        <div class="server-config-content">
+                            <p>For cross-browser/device streaming, enter your signaling server URL:</p>
+                            <div class="server-input-group">
+                                <input type="text" id="serverUrlInput" placeholder="ws://localhost:3000 or wss://your-server.com">
+                                <button class="btn btn-secondary" onclick="setServerUrl()">Connect</button>
+                            </div>
+                            <p class="server-status" id="serverStatus">
+                                <span class="status-icon">🔴</span> Not connected - using local mode (same browser only)
+                            </p>
+                            <p class="server-help">
+                                To run the signaling server:<br>
+                                <code>cd multicast-stream && npm install && node signaling-server.js 3000</code>
+                            </p>
+                        </div>
+                    </details>
+                </div>
+            </div>
+        </div>
+
+        <!-- Host Screen -->
+        <div id="hostScreen" class="screen">
+            <div class="back-btn" onclick="goBack()">← Back to selection</div>
+            
+            <div class="host-container">
+                <div class="main-content">
+                    <!-- Session Info Bar -->
+                    <div class="session-bar">
+                        <div class="user-profile">
+                            <span class="user-avatar">👤</span>
+                            <span class="user-name" id="hostUserName">Host</span>
+                            <span class="user-role-badge host">HOST</span>
+                        </div>
+                        <div class="session-id-container">
+                            <span class="session-label">Session ID</span>
+                            <span class="session-id" id="hostSessionId">---</span>
+                            <button class="copy-btn" onclick="copySessionId()">Copy</button>
+                            <button class="copy-btn" onclick="copySessionLink()">Copy Link</button>
+                        </div>
+                        <div class="viewer-count">
+                            <span>👥</span>
+                            <span id="viewerCount">0</span> viewers
+                        </div>
+                    </div>
+
+                    <!-- Main Player -->
+                    <div class="player-section">
+                        <div class="player-tabs" id="hostPlayerTabs">
+                            <button class="player-tab active" data-tab="host-stream" onclick="switchHostTab('host-stream')">
+                                📡 My Stream
+                            </button>
+                        </div>
+                        <div class="player-content" id="hostPlayerContent">
+                            <div class="player-placeholder" id="hostPlaceholder">
+                                <div class="player-placeholder-icon">📺</div>
+                                <p>Select a source to start streaming</p>
+                            </div>
+                            <video id="hostVideo" autoplay muted playsinline style="display: none;"></video>
+                        </div>
+                        
+                        <!-- Host Stream Controls (for My Stream tab) -->
+                        <div class="media-controls" id="hostStreamControls" style="display: none;">
+                            <div class="stream-indicator">
+                                <div class="pulse-dot"></div>
+                                <span>BROADCASTING</span>
+                            </div>
+                            
+                            <div class="control-divider"></div>
+                            
+                            <!-- Playback controls (for file-based streams) -->
+                            <div class="control-group" id="playbackControls" style="display: none;">
+                                <button class="control-btn" id="hostPlayPauseBtn" onclick="toggleHostPlayPause()" title="Play/Pause">
+                                    ⏸️
+                                </button>
+                                <button class="control-btn small" id="hostRestartBtn" onclick="restartHostStream()" title="Restart">
+                                    ⏮️
+                                </button>
+                            </div>
+                            
+                            <!-- Timeline (for file-based streams) -->
+                            <div class="control-group timeline-group" id="timelineControls" style="display: none; flex: 1; min-width: 150px;">
+                                <span class="time-display" id="currentTime">0:00</span>
+                                <input type="range" class="timeline-slider" id="hostTimeline" min="0" max="100" value="0" oninput="seekHostStream(this.value)" title="Seek">
+                                <span class="time-display" id="totalTime">0:00</span>
+                            </div>
+                            
+                            <div class="control-divider" id="playbackDivider" style="display: none;"></div>
+                            
+                            <div class="control-group">
+                                <span class="control-group-label">Mic (All)</span>
+                                <button class="control-btn" id="hostMicBtn" onclick="toggleHostMic()" title="Toggle Microphone - Affects stream to all viewers">
+                                    🎤
+                                </button>
+                            </div>
+                            
+                            <div class="control-group">
+                                <span class="control-group-label">Cam (All)</span>
+                                <button class="control-btn" id="hostCamBtn" onclick="toggleHostCam()" title="Toggle Camera - Affects stream to all viewers">
+                                    📹
+                                </button>
+                            </div>
+                            
+                            <div class="control-divider"></div>
+                            
+                            <div class="control-group">
+                                <span class="control-group-label">Preview</span>
+                                <button class="control-btn small" id="hostMonitorBtn" onclick="toggleHostMonitor()" title="Hear your own audio (local only - doesn't affect viewers)">
+                                    🔇
+                                </button>
+                                <input type="range" class="volume-slider" id="hostMonitorVolume" min="0" max="100" value="0" onchange="setHostMonitorVolume(this.value)" title="Preview Volume (local only)">
+                            </div>
+                            
+                            <span class="controls-label">Host Controls</span>
+                        </div>
+                        
+                        <!-- Viewer Stream Controls (shown when viewing a viewer's stream) -->
+                        <div class="media-controls viewer-controls" id="viewerStreamControls" style="display: none;">
+                            <button class="control-btn" id="viewerPlayPauseBtn" onclick="toggleViewerPlayPause()" title="Play/Pause">
+                                ⏸
+                            </button>
+                            
+                            <div class="control-group">
+                                <span class="control-group-label">Viewer</span>
+                                <span id="currentViewerName" style="color: var(--accent-tertiary);">---</span>
+                            </div>
+                            
+                            <div class="control-divider"></div>
+                            
+                            <div class="control-group">
+                                <span class="control-group-label">Volume</span>
+                                <button class="control-btn small" id="viewerMuteBtn" onclick="toggleViewerMute()" title="Mute/Unmute Viewer">
+                                    🔊
+                                </button>
+                                <input type="range" class="volume-slider" id="viewerVolumeSlider" min="0" max="100" value="100" onchange="setViewerVolume(this.value)" title="Viewer Volume">
+                            </div>
+                            
+                            <div class="control-divider"></div>
+                            
+                            <div class="control-group timeline-group" style="flex: 1;">
+                                <span class="time-display" id="viewerCurrentTime">0:00</span>
+                                <input type="range" class="timeline-slider" id="viewerTimeline" min="0" max="100" value="0" oninput="seekViewerStream(this.value)" title="Timeline">
+                                <span class="time-display" id="viewerDuration">0:00</span>
+                            </div>
+                            
+                            <div class="control-divider"></div>
+                            
+                            <div class="control-group">
+                                <span class="control-group-label">Relay</span>
+                                <button class="control-btn small" id="relayAudioBtn" onclick="toggleRelayAudio()" title="Relay viewer audio to all viewers">
+                                    📢
+                                </button>
+                                <button class="control-btn small" id="relayVideoBtn" onclick="toggleRelayVideo()" title="Relay viewer video to all viewers">
+                                    📺
+                                </button>
+                            </div>
+                            
+                            <div class="control-divider"></div>
+                            
+                            <button class="btn btn-danger" onclick="kickCurrentViewer()" style="padding: 8px 15px; font-size: 0.8rem;">
+                                ✕ End Stream
+                            </button>
+                        </div>
+                        
+                        <div class="source-controls">
+                            <h4>Media Sources</h4>
+                            <div class="source-grid">
+                                <div class="source-item">
+                                    <label>Video Source</label>
+                                    <select id="videoSourceSelect">
+                                        <option value="none">None</option>
+                                        <option value="camera">Camera</option>
+                                        <option value="screen">Screen Share</option>
+                                        <option value="file">Video File</option>
+                                    </select>
+                                </div>
+                                <div class="source-item">
+                                    <label>Camera Device</label>
+                                    <select id="cameraDeviceSelect" disabled>
+                                        <option value="">Select camera...</option>
+                                    </select>
+                                </div>
+                                <div class="source-item">
+                                    <label>Audio Source</label>
+                                    <select id="audioSourceSelect">
+                                        <option value="none">None</option>
+                                        <option value="microphone">Microphone</option>
+                                        <option value="system">System Audio</option>
+                                        <option value="file">Audio File</option>
+                                    </select>
+                                </div>
+                                <div class="source-item">
+                                    <label>Audio Device</label>
+                                    <select id="audioDeviceSelect" disabled>
+                                        <option value="">Select audio device...</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="source-item" id="fileInputContainer" style="display: none; margin-top: 15px;">
+                                <label>Media File</label>
+                                <input type="file" id="mediaFileInput" accept="audio/*,video/*">
+                            </div>
+                            <div class="source-item" id="urlInputContainer" style="display: none; margin-top: 15px;">
+                                <label>Media URL</label>
+                                <input type="text" id="mediaUrlInput" placeholder="https://example.com/media.mp4">
+                            </div>
+                            <div class="source-actions">
+                                <button class="btn btn-primary" onclick="startHostStream()">
+                                    ▶ Start Streaming
+                                </button>
+                                <button class="btn btn-danger" onclick="stopHostStream()" id="stopStreamBtn" style="display: none;">
+                                    ⏹ Stop Stream
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sidebar -->
+                <div class="sidebar">
+                    <!-- Request Queue -->
+                    <div class="sidebar-panel">
+                        <div class="panel-header">
+                            <h3>📥 Stream Requests <span class="badge" id="requestCount">0</span></h3>
+                        </div>
+                        <div class="panel-content" id="requestQueue">
+                            <div class="empty-state">
+                                <div class="empty-state-icon">📭</div>
+                                <p>No pending requests</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Active Viewers -->
+                    <div class="sidebar-panel">
+                        <div class="panel-header">
+                            <h3>👥 Active Viewers</h3>
+                            <button class="copy-btn" onclick="debugViewerState()" style="font-size: 0.7rem;">Debug</button>
+                        </div>
+                        <div class="panel-content" id="viewerList">
+                            <div class="empty-state">
+                                <div class="empty-state-icon">👻</div>
+                                <p>No viewers yet</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Viewer Join Screen -->
+        <div id="viewerJoinScreen" class="screen">
+            <div class="back-btn" onclick="goBack()">← Back to selection</div>
+            
+            <div class="join-form">
+                <h2>Join a Stream</h2>
+                <p>Enter the session ID or link provided by the host to join their stream.</p>
+                <div class="form-group">
+                    <label>Session ID or Link</label>
+                    <input type="text" id="joinSessionInput" placeholder="Enter session ID...">
+                </div>
+                <button class="btn btn-primary" onclick="joinSession()" style="width: 100%;">
+                    🔗 Join Stream
+                </button>
+            </div>
+        </div>
+
+        <!-- Viewer Stream Screen -->
+        <div id="viewerStreamScreen" class="screen">
+            <div class="back-btn" onclick="leaveSession()">← Leave Session</div>
+            
+            <!-- Viewer Session Bar -->
+            <div class="session-bar viewer-session-bar">
+                <div class="user-profile">
+                    <span class="user-avatar">👤</span>
+                    <span class="user-name" id="viewerUserName">Viewer</span>
+                    <span class="user-role-badge viewer">VIEWER</span>
+                </div>
+                <div class="session-id-container">
+                    <span class="session-label">Session</span>
+                    <span class="session-id" id="viewerSessionId">---</span>
+                </div>
+                <div class="connection-status" id="viewerConnectionStatus">
+                    <span class="status-dot"></span>
+                    <span class="status-text">Connected</span>
+                </div>
+            </div>
+            
+            <div class="viewer-stream-container">
+                <div class="main-content">
+                    <!-- Host Stream Player -->
+                    <div class="viewer-player">
+                        <div class="player-tabs" id="viewerPlayerTabs">
+                            <button class="player-tab active" data-tab="host-view" onclick="switchViewerTab('host-view')">
+                                📡 Host Stream
+                            </button>
+                        </div>
+                        <div class="player-content" id="viewerPlayerContent">
+                            <div class="player-placeholder" id="viewerPlaceholder">
+                                <div class="player-placeholder-icon">⏳</div>
+                                <p>Waiting for host stream...</p>
+                            </div>
+                            <video id="viewerHostVideo" autoplay playsinline muted style="display: none;"></video>
+                            <video id="viewerMyStreamVideo" autoplay playsinline muted style="display: none; width: 100%; height: 100%; object-fit: contain;"></video>
+                        </div>
+                        
+                        <!-- Viewer Controls for Host Stream -->
+                        <div class="media-controls" id="viewerHostControls" style="display: none;">
+                            <button class="control-btn" id="hostPlayPauseBtn" onclick="toggleHostPlayPause()" title="Play/Pause">
+                                ⏸
+                            </button>
+                            
+                            <div class="control-group">
+                                <span class="control-group-label">Volume</span>
+                                <button class="control-btn small muted" id="viewerHostMuteBtn" onclick="toggleViewerHostMute()" title="Click to Unmute">
+                                    🔇
+                                </button>
+                                <input type="range" class="volume-slider" id="viewerHostVolumeSlider" min="0" max="100" value="100" onchange="setViewerHostVolume(this.value)" title="Host Stream Volume">
+                            </div>
+                            
+                            <div class="control-divider"></div>
+                            
+                            <div class="control-group timeline-group" style="flex: 1;">
+                                <span class="time-display" id="hostCurrentTime">0:00</span>
+                                <input type="range" class="timeline-slider" id="hostTimeline" min="0" max="100" value="0" oninput="seekHostStream(this.value)" title="Timeline">
+                                <span class="time-display" id="hostDuration">LIVE</span>
+                            </div>
+                            
+                            <div class="control-divider"></div>
+                            
+                            <div class="control-group">
+                                <button class="control-btn small" onclick="toggleViewerFullscreen()" title="Fullscreen">
+                                    ⛶
+                                </button>
+                            </div>
+                        </div>
+                        
+                        <!-- Viewer Controls for Own Stream (when streaming to host) -->
+                        <div class="media-controls viewer-controls" id="viewerOwnStreamControls" style="display: none;">
+                            <div class="stream-indicator">
+                                <div class="pulse-dot"></div>
+                                <span>STREAMING TO HOST</span>
+                            </div>
+                            
+                            <div class="control-divider"></div>
+                            
+                            <div class="control-group">
+                                <span class="control-group-label">Mic</span>
+                                <button class="control-btn" id="viewerOwnMicBtn" onclick="toggleViewerOwnMic()" title="Toggle Your Microphone">
+                                    🎤
+                                </button>
+                            </div>
+                            
+                            <div class="control-group">
+                                <span class="control-group-label">Camera</span>
+                                <button class="control-btn" id="viewerOwnCamBtn" onclick="toggleViewerOwnCam()" title="Toggle Your Camera">
+                                    📹
+                                </button>
+                            </div>
+                            
+                            <div class="control-divider"></div>
+                            
+                            <div class="control-group">
+                                <span class="control-group-label">Preview</span>
+                                <button class="control-btn small" id="viewerOwnMonitorBtn" onclick="toggleViewerOwnMonitor()" title="Hear your own audio (local preview)">
+                                    🔇
+                                </button>
+                                <input type="range" class="volume-slider" id="viewerOwnMonitorVolume" min="0" max="100" value="50" onchange="setViewerOwnMonitorVolume(this.value)" title="Preview Volume">
+                            </div>
+                            
+                            <div class="control-divider"></div>
+                            
+                            <button class="btn btn-danger" onclick="stopViewerStream()" style="padding: 8px 15px; font-size: 0.8rem;">
+                                ⏹ Stop Streaming
+                            </button>
+                            
+                            <span class="controls-label">My Stream Controls</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="viewer-sidebar">
+                    <!-- My Stream Status (when approved) -->
+                    <div class="sidebar-panel" id="myStreamPanel" style="display: none;">
+                        <div class="panel-header">
+                            <h3>📹 My Stream</h3>
+                        </div>
+                        <div class="my-stream-status" style="padding: 15px; text-align: center;">
+                            <div class="stream-indicator" style="justify-content: center; margin-bottom: 15px;">
+                                <div class="pulse-dot"></div>
+                                <span>STREAMING TO HOST</span>
+                            </div>
+                            <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 15px;">
+                                Your stream is visible to the host. Click the "My Stream" tab to preview.
+                            </p>
+                            <button class="btn btn-danger" onclick="stopViewerStream()" style="width: 100%;">
+                                ⏹ Stop Streaming
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Request to Stream -->
+                    <div class="sidebar-panel">
+                        <div class="panel-header">
+                            <h3>📤 Request to Stream</h3>
+                        </div>
+                        <div class="request-form">
+                            <p style="color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 15px;">
+                                Ask the host to share your media with all viewers.
+                            </p>
+                            <div class="checkbox-group">
+                                <label class="checkbox-item">
+                                    <input type="checkbox" id="requestVideo" checked>
+                                    <span>Video</span>
+                                </label>
+                                <label class="checkbox-item">
+                                    <input type="checkbox" id="requestAudio" checked>
+                                    <span>Audio</span>
+                                </label>
+                            </div>
+                            <div class="source-item">
+                                <label>Source</label>
+                                <select id="viewerSourceSelect">
+                                    <option value="camera">Camera & Mic</option>
+                                    <option value="screen">Screen Share</option>
+                                    <option value="file">Media File</option>
+                                </select>
+                            </div>
+                            <div class="source-item" id="viewerFileContainer" style="display: none; margin-top: 10px;">
+                                <input type="file" id="viewerMediaFile" accept="audio/*,video/*">
+                            </div>
+                            <button class="btn btn-primary" onclick="submitStreamRequest()" style="width: 100%; margin-top: 15px;" id="submitRequestBtn">
+                                📨 Submit Request
+                            </button>
+                            <div class="request-status pending" id="viewerRequestStatus" style="display: none;">
+                                ⏳ Request pending approval...
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Session Info -->
+                    <div class="sidebar-panel">
+                        <div class="panel-header">
+                            <h3>ℹ️ Session Info</h3>
+                        </div>
+                        <div class="panel-content">
+                            <div style="font-size: 0.85rem;">
+                                <p style="color: var(--text-secondary); margin-bottom: 5px;">Session ID</p>
+                                <p style="color: var(--accent-primary); font-family: 'Space Mono', monospace;" id="viewerSessionId">---</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+        // ==========================================
+        // WebCast - P2P Multicast Streaming Application
+        // ==========================================
+
+        // Configuration
+        const CONFIG = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' },
+                { urls: 'stun:stun2.l.google.com:19302' },
+                { urls: 'stun:stun3.l.google.com:19302' },
+                { urls: 'stun:stun4.l.google.com:19302' },
+                // Free TURN servers (for NAT traversal when STUN fails)
+                // Note: These are public free servers and may have limited capacity
+                {
+                    urls: 'turn:openrelay.metered.ca:80',
+                    username: 'openrelayproject',
+                    credential: 'openrelayproject'
+                },
+                {
+                    urls: 'turn:openrelay.metered.ca:443',
+                    username: 'openrelayproject',
+                    credential: 'openrelayproject'
+                },
+                {
+                    urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+                    username: 'openrelayproject',
+                    credential: 'openrelayproject'
+                }
+            ],
+            iceCandidatePoolSize: 10
+        };
+
+        // Application State
+        const state = {
+            role: null, // 'host' or 'viewer'
+            sessionId: null,
+            isStreaming: false,
+            localStream: null,
+            connections: new Map(), // peerId -> RTCPeerConnection
+            dataChannels: new Map(), // peerId -> RTCDataChannel
+            viewers: new Map(), // viewerId -> { name, isStreaming, stream }
+            pendingRequests: [], // { viewerId, type, timestamp }
+            viewerStreams: new Map(), // viewerId -> MediaStream (for host to display)
+            activeTab: 'host-stream',
+            viewerActiveTab: 'host-view', // For viewer's tab switching
+            signaling: null,
+            userName: null, // Current user's display name
+            // Media playback state
+            sourceMediaElement: null, // Reference to source video/audio element for file playback
+            isFileSource: false, // Whether current stream is from a file
+            timelineInterval: null, // Interval for updating timeline
+            isPlaying: true, // Playback state
+            // Relay state
+            relayConnections: new Map() // viewerId -> { audioEnabled, videoEnabled }
+        };
+
+        // Generate unique IDs
+        function generateId(length = 8) {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            let result = '';
+            for (let i = 0; i < length; i++) {
+                result += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return result;
+        }
+
+        // Generate viewer name
+        function generateViewerName() {
+            const adjectives = ['Swift', 'Bright', 'Cool', 'Bold', 'Quick', 'Sharp', 'Keen', 'Wise'];
+            const nouns = ['Fox', 'Owl', 'Bear', 'Wolf', 'Hawk', 'Lion', 'Tiger', 'Eagle'];
+            return `${adjectives[Math.floor(Math.random() * adjectives.length)]}${nouns[Math.floor(Math.random() * nouns.length)]}`;
+        }
+
+        // Toast notifications
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            toast.innerHTML = `
+                <span>${type === 'success' ? '✓' : type === 'error' ? '✗' : 'ℹ'}</span>
+                <span>${message}</span>
+            `;
+            container.appendChild(toast);
+            setTimeout(() => toast.remove(), 4000);
+        }
+
+        // Server URL configuration
+        function setServerUrl() {
+            const input = document.getElementById('serverUrlInput');
+            const url = input.value.trim();
+            
+            if (!url) {
+                showToast('Please enter a server URL', 'error');
+                return;
+            }
+            
+            // Validate URL format
+            if (!url.startsWith('ws://') && !url.startsWith('wss://')) {
+                showToast('URL must start with ws:// or wss://', 'error');
+                return;
+            }
+            
+            SIGNALING_CONFIG.wsUrl = url;
+            SIGNALING_CONFIG.autoDetect = false;
+            
+            // Test connection
+            testServerConnection(url);
+        }
+        
+        function testServerConnection(url) {
+            const statusEl = document.getElementById('serverStatus');
+            statusEl.innerHTML = '<span class="status-icon">🟡</span> Connecting...';
+            
+            try {
+                const testWs = new WebSocket(url);
+                
+                const timeout = setTimeout(() => {
+                    testWs.close();
+                    statusEl.innerHTML = '<span class="status-icon">🔴</span> Connection timeout';
+                    statusEl.classList.remove('connected');
+                }, 5000);
+                
+                testWs.onopen = () => {
+                    clearTimeout(timeout);
+                    testWs.close();
+                    statusEl.innerHTML = '<span class="status-icon">🟢</span> Connected! Ready for cross-browser streaming.';
+                    statusEl.classList.add('connected');
+                    showToast('Server connected successfully!', 'success');
+                };
+                
+                testWs.onerror = () => {
+                    clearTimeout(timeout);
+                    statusEl.innerHTML = '<span class="status-icon">🔴</span> Connection failed - check server URL';
+                    statusEl.classList.remove('connected');
+                    showToast('Could not connect to server', 'error');
+                };
+            } catch (err) {
+                statusEl.innerHTML = '<span class="status-icon">🔴</span> Invalid URL';
+                statusEl.classList.remove('connected');
+                showToast('Invalid server URL', 'error');
+            }
+        }
+
+        // Screen navigation
+        function showScreen(screenId) {
+            document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+            document.getElementById(screenId).classList.add('active');
+        }
+
+        function goBack() {
+            if (state.isStreaming) {
+                if (confirm('Are you sure? This will end your streaming session.')) {
+                    stopAllStreams();
+                    showScreen('roleScreen');
+                }
+            } else {
+                showScreen('roleScreen');
+            }
+        }
+
+        // Role selection
+        function selectRole(role) {
+            state.role = role;
+            startTimelineUpdates(); // Start timeline update interval
+            if (role === 'host') {
+                initHost();
+                showScreen('hostScreen');
+            } else {
+                // Check for session ID in URL
+                const urlParams = new URLSearchParams(window.location.search);
+                const sessionFromUrl = urlParams.get('session');
+                if (sessionFromUrl) {
+                    document.getElementById('joinSessionInput').value = sessionFromUrl;
+                }
+                showScreen('viewerJoinScreen');
+            }
+        }
+
+        // ==========================================
+        // Signaling - WebSocket with BroadcastChannel fallback
+        // ==========================================
+        
+        // Get WebSocket URL based on current page URL
+        function getWebSocketUrl() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const host = window.location.hostname || 'localhost';
+            const port = 3000; // Default signaling server port
+            return `${protocol}//${host}:${port}`;
+        }
+        
+        // Configuration for signaling server
+        const SIGNALING_CONFIG = {
+            // Will be set based on page URL
+            wsUrl: getWebSocketUrl(),
+            // Auto-detect: try WebSocket first, fall back to BroadcastChannel
+            autoDetect: true
+        };
+        
+        // Test and update server connection status on page load
+        async function initServerConnection() {
+            const serverUrl = getWebSocketUrl();
+            const urlInput = document.getElementById('serverUrlInput');
+            const statusEl = document.getElementById('serverStatus');
+            
+            console.log('Auto-detected WebSocket URL:', serverUrl);
+            if (urlInput) urlInput.value = serverUrl;
+            
+            try {
+                const connected = await testServerConnection(serverUrl);
+                if (connected) {
+                    SIGNALING_CONFIG.wsUrl = serverUrl;
+                    if (statusEl) {
+                        statusEl.textContent = '🟢 Connected';
+                        statusEl.className = 'server-status connected';
+                    }
+                }
+            } catch (err) {
+                console.log('Server not available on page load, will use BroadcastChannel');
+                if (statusEl) {
+                    statusEl.textContent = '🔴 Not connected';
+                    statusEl.className = 'server-status';
+                }
+            }
+        }
+        
+        // Run on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            initServerConnection();
+        });
+        
+        // Handle page visibility changes (important for mobile)
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                console.log('[Visibility] Page became visible, checking connection...');
+                // Check if signaling is connected, if not try to reconnect
+                if (state.signaling && !state.signaling.connected) {
+                    console.log('[Visibility] Signaling disconnected, attempting reconnect...');
+                    // The reconnection will be handled by the SignalingChannel's auto-reconnect
+                }
+            }
+        });
+        
+        class SignalingChannel {
+            constructor(sessionId, role = 'viewer') {
+                this.sessionId = sessionId;
+                this.role = role;
+                this.peerId = generateId(12);
+                this.handlers = new Map();
+                this.connected = false;
+                this.useWebSocket = false;
+                this.ws = null;
+                this.bc = null;
+                this.messageQueue = [];
+                this._intentionalClose = false;
+                this._wsUrl = null;
+                
+                console.log(`[SignalingChannel] Created for session: ${sessionId}, role: ${role}`);
+                console.log(`[SignalingChannel] My peerId: ${this.peerId}`);
+                
+                this._connect();
+            }
+            
+            async _connect() {
+                // Try WebSocket first if configured
+                if (SIGNALING_CONFIG.wsUrl || SIGNALING_CONFIG.autoDetect) {
+                    const wsUrl = SIGNALING_CONFIG.wsUrl || this._detectWebSocketUrl();
+                    if (wsUrl) {
+                        try {
+                            await this._connectWebSocket(wsUrl);
+                            return;
+                        } catch (err) {
+                            console.log('[SignalingChannel] WebSocket failed, falling back to BroadcastChannel');
+                        }
+                    }
+                }
+                
+                // Fall back to BroadcastChannel (same-browser only)
+                this._connectBroadcastChannel();
+            }
+            
+            _detectWebSocketUrl() {
+                // Try to detect if signaling server is running on common ports
+                const host = window.location.hostname;
+                const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                // Return null to skip WebSocket detection - user must configure manually
+                // Or return `${protocol}//${host}:3000` to auto-detect
+                return null;
+            }
+            
+            _connectWebSocket(url) {
+                this._wsUrl = url; // Store for reconnection
+                return new Promise((resolve, reject) => {
+                    console.log(`[SignalingChannel] Connecting to WebSocket: ${url}`);
+                    
+                    const timeout = setTimeout(() => {
+                        reject(new Error('WebSocket connection timeout'));
+                    }, 3000);
+                    
+                    try {
+                        this.ws = new WebSocket(url);
+                        
+                        this.ws.onopen = () => {
+                            clearTimeout(timeout);
+                            console.log('[SignalingChannel] WebSocket connected');
+                            this.useWebSocket = true;
+                            this.connected = true;
+                            
+                            // Join session
+                            this.ws.send(JSON.stringify({
+                                type: 'join-session',
+                                sessionId: this.sessionId,
+                                peerId: this.peerId,
+                                role: this.role
+                            }));
+                            
+                            // Send queued messages
+                            this.messageQueue.forEach(msg => this._sendWs(msg.type, msg.data, msg.to));
+                            this.messageQueue = [];
+                            
+                            resolve();
+                        };
+                        
+                        this.ws.onmessage = (event) => {
+                            try {
+                                const message = JSON.parse(event.data);
+                                this._handleMessage(message);
+                            } catch (err) {
+                                console.error('[SignalingChannel] Error parsing message:', err);
+                            }
+                        };
+                        
+                        this.ws.onerror = (err) => {
+                            clearTimeout(timeout);
+                            console.error('[SignalingChannel] WebSocket error:', err);
+                            reject(err);
+                        };
+                        
+                        this.ws.onclose = (event) => {
+                            console.log('[SignalingChannel] WebSocket closed, code:', event.code, 'reason:', event.reason);
+                            this.connected = false;
+                            this._stopHeartbeat();
+                            
+                            // Auto-reconnect after a delay (unless intentionally closed)
+                            if (!this._intentionalClose) {
+                                console.log('[SignalingChannel] Will attempt to reconnect in 2 seconds...');
+                                showToast('Connection lost. Reconnecting...', 'info');
+                                setTimeout(() => {
+                                    if (!this.connected && !this._intentionalClose) {
+                                        console.log('[SignalingChannel] Attempting to reconnect...');
+                                        this._reconnect(this._wsUrl);
+                                    }
+                                }, 2000);
+                            }
+                        };
+                        
+                        // Start heartbeat to keep connection alive
+                        this._startHeartbeat();
+                        
+                    } catch (err) {
+                        clearTimeout(timeout);
+                        reject(err);
+                    }
+                });
+            }
+            
+            _startHeartbeat() {
+                // Send ping every 25 seconds to keep WebSocket alive
+                this._heartbeatInterval = setInterval(() => {
+                    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                        this.ws.send(JSON.stringify({ type: 'ping' }));
+                    }
+                }, 25000);
+            }
+            
+            _stopHeartbeat() {
+                if (this._heartbeatInterval) {
+                    clearInterval(this._heartbeatInterval);
+                    this._heartbeatInterval = null;
+                }
+            }
+            
+            async _reconnect(url) {
+                try {
+                    await this._connectWebSocket(url);
+                    console.log('[SignalingChannel] Reconnected successfully!');
+                    showToast('Reconnected to server', 'success');
+                } catch (err) {
+                    console.error('[SignalingChannel] Reconnection failed:', err);
+                    // Try again in 5 seconds
+                    setTimeout(() => {
+                        if (!this.connected && !this._intentionalClose) {
+                            this._reconnect(url);
+                        }
+                    }, 5000);
+                }
+            }
+            
+            close() {
+                this._intentionalClose = true;
+                this._stopHeartbeat();
+                if (this.ws) {
+                    this.ws.close();
+                }
+                if (this.bc) {
+                    this.bc.close();
+                }
+                this.connected = false;
+            }
+            
+            _connectBroadcastChannel() {
+                console.log('[SignalingChannel] Using BroadcastChannel (same-browser only)');
+                showToast('Using local mode (same browser only). For cross-browser, run the signaling server.', 'info');
+                
+                this.bc = new BroadcastChannel(`webcast-${this.sessionId}`);
+                this.connected = true;
+                
+                this.bc.onmessage = (event) => {
+                    this._handleMessage(event.data);
+                };
+                
+                // Send queued messages
+                this.messageQueue.forEach(msg => this._sendBc(msg.type, msg.data, msg.to));
+                this.messageQueue = [];
+            }
+            
+            _handleMessage(message) {
+                const { type, from, to, data } = message;
+                
+                // Ignore own messages
+                if (from === this.peerId) {
+                    return;
+                }
+                
+                // Ignore messages not for us (if targeted)
+                if (to && to !== this.peerId) {
+                    return;
+                }
+                
+                console.log(`[Signal] Received: ${type} from ${from}`);
+                
+                const handler = this.handlers.get(type);
+                if (handler) {
+                    handler(data, from);
+                } else {
+                    console.log(`[Signal] No handler for: ${type}`);
+                }
+            }
+            
+            // Serialize WebRTC objects to plain JSON
+            serializeData(data) {
+                if (data === null || data === undefined) {
+                    return data;
+                }
+                if (data instanceof RTCIceCandidate) {
+                    return {
+                        candidate: data.candidate,
+                        sdpMid: data.sdpMid,
+                        sdpMLineIndex: data.sdpMLineIndex,
+                        usernameFragment: data.usernameFragment
+                    };
+                }
+                if (data instanceof RTCSessionDescription) {
+                    return {
+                        type: data.type,
+                        sdp: data.sdp
+                    };
+                }
+                return JSON.parse(JSON.stringify(data));
+            }
+            
+            send(type, data, to = null) {
+                const serializedData = this.serializeData(data);
+                
+                if (!this.connected) {
+                    // Queue message until connected
+                    this.messageQueue.push({ type, data: serializedData, to });
+                    return;
+                }
+                
+                if (this.useWebSocket) {
+                    this._sendWs(type, serializedData, to);
+                } else {
+                    this._sendBc(type, serializedData, to);
+                }
+            }
+            
+            _sendWs(type, data, to) {
+                if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                    this.ws.send(JSON.stringify({
+                        type,
+                        from: this.peerId,
+                        to,
+                        data,
+                        sessionId: this.sessionId
+                    }));
+                }
+            }
+            
+            _sendBc(type, data, to) {
+                if (this.bc) {
+                    this.bc.postMessage({
+                        type,
+                        from: this.peerId,
+                        to,
+                        data
+                    });
+                }
+            }
+            
+            on(type, handler) {
+                this.handlers.set(type, handler);
+            }
+            
+            close() {
+                if (this.ws) {
+                    this.ws.close();
+                }
+                if (this.bc) {
+                    this.bc.close();
+                }
+            }
+        }
+
+        // ==========================================
+        // Host Functions
+        // ==========================================
+
+        async function initHost() {
+            state.sessionId = generateId(8);
+            state.userName = 'Host'; // Host is always called "Host"
+            
+            document.getElementById('hostSessionId').textContent = state.sessionId;
+            document.getElementById('hostUserName').textContent = state.userName;
+            
+            // Initialize signaling (as host)
+            state.signaling = new SignalingChannel(state.sessionId, 'host');
+            setupHostSignaling();
+            
+            // Enumerate devices
+            await enumerateDevices();
+            
+            // Setup source change listeners
+            document.getElementById('videoSourceSelect').addEventListener('change', handleVideoSourceChange);
+            document.getElementById('audioSourceSelect').addEventListener('change', handleAudioSourceChange);
+            
+            updateConnectionStatus('online', 'Hosting');
+        }
+
+        function setupHostSignaling() {
+            console.log('=== Setting up host signaling handlers ===');
+            console.log('Host peerId:', state.signaling.peerId);
+            
+            // Handle viewer join
+            state.signaling.on('join', async (data, from) => {
+                console.log('===========================================');
+                console.log('JOIN MESSAGE RECEIVED!');
+                console.log('From peerId:', from);
+                console.log('Data:', JSON.stringify(data));
+                console.log('Current viewers Map size BEFORE:', state.viewers.size);
+                console.log('Current viewers:', Array.from(state.viewers.keys()));
+                
+                const viewerName = data.name || generateViewerName();
+                state.viewers.set(from, { 
+                    name: viewerName, 
+                    isStreaming: false 
+                });
+                
+                console.log('Added viewer:', from, 'with name:', viewerName);
+                console.log('Current viewers Map size AFTER:', state.viewers.size);
+                console.log('All viewer IDs now:', Array.from(state.viewers.keys()));
+                console.log('===========================================');
+                
+                updateViewerList();
+                updateViewerCount();
+                
+                showToast(`${viewerName} joined the session`, 'info');
+                
+                // Send welcome message
+                state.signaling.send('welcome', {
+                    hostPeerId: state.signaling.peerId,
+                    isStreaming: state.isStreaming
+                }, from);
+
+                // If we're streaming, create offer after a small delay to ensure viewer is ready
+                if (state.isStreaming && state.localStream) {
+                    setTimeout(async () => {
+                        try {
+                            await createOfferForViewer(from);
+                        } catch (err) {
+                            console.error('Error creating offer for viewer:', err);
+                        }
+                    }, 500);
+                }
+            });
+
+            // Handle viewer leave
+            state.signaling.on('leave', (data, from) => {
+                console.log('Viewer left:', from);
+                closeConnection(from);
+                state.viewers.delete(from);
+                state.viewerStreams.delete(from);
+                updateViewerList();
+                updateViewerCount();
+                removeViewerTab(from);
+            });
+
+            // Handle WebRTC signaling
+            state.signaling.on('answer', async (data, from) => {
+                console.log('Received answer from viewer:', from);
+                const pc = state.connections.get(from);
+                if (pc) {
+                    try {
+                        await pc.setRemoteDescription(new RTCSessionDescription(data));
+                        console.log('Set remote description successfully for:', from);
+                        
+                        // Process any pending ICE candidates
+                        if (pc.pendingCandidates) {
+                            for (const candidate of pc.pendingCandidates) {
+                                await pc.addIceCandidate(new RTCIceCandidate(candidate));
+                            }
+                            pc.pendingCandidates = [];
+                        }
+                    } catch (err) {
+                        console.error('Error setting remote description:', err);
+                    }
+                }
+            });
+
+            state.signaling.on('ice-candidate', async (data, from) => {
+                console.log('Received ICE candidate from viewer:', from);
+                const pc = state.connections.get(from);
+                if (pc && data) {
+                    try {
+                        if (pc.remoteDescription) {
+                            await pc.addIceCandidate(new RTCIceCandidate(data));
+                            console.log('Added ICE candidate from viewer:', from);
+                        } else {
+                            console.log('Remote description not set yet, queuing ICE candidate');
+                            if (!pc.pendingCandidates) pc.pendingCandidates = [];
+                            pc.pendingCandidates.push(data);
+                        }
+                    } catch (err) {
+                        console.error('Error adding ICE candidate:', err);
+                    }
+                } else {
+                    console.log('No peer connection found for viewer:', from);
+                }
+            });
+
+            // Handle stream requests from viewers
+            state.signaling.on('stream-request', (data, from) => {
+                console.log('========================================');
+                console.log('STREAM REQUEST RECEIVED!');
+                console.log('From:', from);
+                console.log('Data:', data);
+                console.log('Known viewers:', Array.from(state.viewers.keys()));
+                console.log('========================================');
+                
+                const viewer = state.viewers.get(from);
+                const request = {
+                    viewerId: from,
+                    viewerName: viewer?.name || 'Unknown',
+                    type: data.type, // 'audio', 'video', 'both'
+                    source: data.source,
+                    timestamp: Date.now()
+                };
+                state.pendingRequests.push(request);
+                console.log('Pending requests now:', state.pendingRequests.length);
+                updateRequestQueue();
+                showToast(`New stream request from ${request.viewerName}`, 'info');
+            });
+
+            // Handle viewer stream offer (when approved)
+            state.signaling.on('viewer-stream-offer', async (data, from) => {
+                await handleViewerStreamOffer(data, from);
+            });
+
+            state.signaling.on('viewer-ice-candidate', async (data, from) => {
+                // Handle ICE candidates for viewer-to-host stream
+                const pc = state.connections.get(`viewer-${from}`);
+                if (pc && data) {
+                    await pc.addIceCandidate(new RTCIceCandidate(data));
+                }
+            });
+
+            // Handle viewer stream stop
+            state.signaling.on('viewer-stream-stop', (data, from) => {
+                const viewer = state.viewers.get(from);
+                if (viewer) {
+                    viewer.isStreaming = false;
+                }
+                state.viewerStreams.delete(from);
+                removeViewerTab(from);
+                updateViewerList();
+                showToast(`${viewer?.name || 'Viewer'} stopped streaming`, 'info');
+            });
+        }
+
+        async function createOfferForViewer(viewerId) {
+            console.log('========================================');
+            console.log('Creating offer for viewer:', viewerId);
+            console.log('Local stream:', state.localStream);
+            console.log('Local stream tracks:', state.localStream?.getTracks().map(t => ({kind: t.kind, enabled: t.enabled, readyState: t.readyState})));
+            
+            const pc = new RTCPeerConnection({ iceServers: CONFIG.iceServers, iceCandidatePoolSize: CONFIG.iceCandidatePoolSize });
+            state.connections.set(viewerId, pc);
+            
+            console.log('Created RTCPeerConnection for viewer:', viewerId);
+
+            // Add local stream tracks
+            if (state.localStream) {
+                state.localStream.getTracks().forEach(track => {
+                    console.log('Adding track to peer connection:', track.kind, 'enabled:', track.enabled);
+                    pc.addTrack(track, state.localStream);
+                });
+                console.log('Added', state.localStream.getTracks().length, 'tracks to peer connection');
+            } else {
+                console.error('No local stream available!');
+                return;
+            }
+
+            // ICE candidate handling
+            pc.onicecandidate = (event) => {
+                if (event.candidate) {
+                    console.log('Host sending ICE candidate to viewer:', viewerId, 'candidate:', event.candidate.candidate.substring(0, 50) + '...');
+                    state.signaling.send('ice-candidate', event.candidate, viewerId);
+                } else {
+                    console.log('ICE gathering complete for viewer:', viewerId);
+                }
+            };
+            
+            pc.onicegatheringstatechange = () => {
+                console.log('ICE gathering state:', pc.iceGatheringState);
+            };
+
+            pc.onconnectionstatechange = () => {
+                console.log(`Connection state with ${viewerId}:`, pc.connectionState);
+                if (pc.connectionState === 'connected') {
+                    showToast(`Viewer connected successfully`, 'success');
+                }
+                if (pc.connectionState === 'disconnected' || pc.connectionState === 'failed') {
+                    console.error('Connection failed/disconnected with viewer:', viewerId);
+                    closeConnection(viewerId);
+                }
+            };
+
+            pc.oniceconnectionstatechange = () => {
+                console.log(`ICE connection state with ${viewerId}:`, pc.iceConnectionState);
+                if (pc.iceConnectionState === 'failed') {
+                    console.error('ICE connection failed! Trying to restart ICE...');
+                    pc.restartIce();
+                }
+            };
+            
+            pc.onsignalingstatechange = () => {
+                console.log('Signaling state:', pc.signalingState);
+            };
+
+            try {
+                // Create and send offer
+                const offer = await pc.createOffer();
+                console.log('Created offer, SDP length:', offer.sdp.length);
+                await pc.setLocalDescription(offer);
+                console.log('Set local description, sending offer to viewer:', viewerId);
+                state.signaling.send('offer', pc.localDescription, viewerId);
+                console.log('Offer sent to viewer:', viewerId);
+                console.log('========================================');
+            } catch (err) {
+                console.error('Error creating/sending offer:', err);
+                showToast('Error establishing connection', 'error');
+            }
+        }
+
+        async function handleViewerStreamOffer(offer, viewerId) {
+            console.log('========================================');
+            console.log('HANDLING VIEWER STREAM OFFER');
+            console.log('From viewer:', viewerId);
+            console.log('========================================');
+            
+            const pc = new RTCPeerConnection({ iceServers: CONFIG.iceServers, iceCandidatePoolSize: CONFIG.iceCandidatePoolSize });
+            state.connections.set(`viewer-${viewerId}`, pc);
+
+            pc.ontrack = (event) => {
+                console.log('========================================');
+                console.log('RECEIVED VIEWER STREAM TRACK!');
+                console.log('Track kind:', event.track.kind);
+                console.log('Stream ID:', event.streams[0]?.id);
+                console.log('========================================');
+                
+                const stream = event.streams[0];
+                state.viewerStreams.set(viewerId, stream);
+                const viewer = state.viewers.get(viewerId);
+                if (viewer) {
+                    viewer.isStreaming = true;
+                }
+                addViewerTab(viewerId, viewer?.name || 'Viewer');
+                updateViewerList();
+                
+                // Auto-switch to the new viewer's tab
+                console.log('Auto-switching to viewer tab:', `viewer-${viewerId}`);
+                switchHostTab(`viewer-${viewerId}`);
+                showToast(`Now viewing ${viewer?.name || 'Viewer'}'s stream`, 'success');
+            };
+
+            pc.onicecandidate = (event) => {
+                if (event.candidate) {
+                    state.signaling.send('host-ice-candidate', event.candidate, viewerId);
+                }
+            };
+            
+            pc.onconnectionstatechange = () => {
+                console.log('Viewer->Host connection state:', pc.connectionState);
+            };
+
+            await pc.setRemoteDescription(new RTCSessionDescription(offer));
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            state.signaling.send('viewer-stream-answer', answer, viewerId);
+            console.log('Sent answer to viewer:', viewerId);
+        }
+
+        function closeConnection(peerId) {
+            const pc = state.connections.get(peerId);
+            if (pc) {
+                pc.close();
+                state.connections.delete(peerId);
+            }
+            const viewerPc = state.connections.get(`viewer-${peerId}`);
+            if (viewerPc) {
+                viewerPc.close();
+                state.connections.delete(`viewer-${peerId}`);
+            }
+        }
+
+        async function enumerateDevices() {
+            try {
+                // Check if mediaDevices is available (requires HTTPS or localhost)
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    console.warn('mediaDevices not available - requires HTTPS or localhost');
+                    showToast('Camera/mic requires HTTPS. Use screen share or file instead.', 'info');
+                    return;
+                }
+                
+                // Request permissions first
+                await navigator.mediaDevices.getUserMedia({ audio: true, video: true })
+                    .then(stream => stream.getTracks().forEach(t => t.stop()))
+                    .catch(() => {});
+
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                
+                const videoSelect = document.getElementById('cameraDeviceSelect');
+                const audioSelect = document.getElementById('audioDeviceSelect');
+                
+                videoSelect.innerHTML = '<option value="">Select camera...</option>';
+                audioSelect.innerHTML = '<option value="">Select audio device...</option>';
+                
+                devices.forEach(device => {
+                    const option = document.createElement('option');
+                    option.value = device.deviceId;
+                    option.text = device.label || `${device.kind} ${device.deviceId.slice(0, 8)}`;
+                    
+                    if (device.kind === 'videoinput') {
+                        videoSelect.appendChild(option);
+                    } else if (device.kind === 'audioinput') {
+                        audioSelect.appendChild(option);
+                    }
+                });
+            } catch (err) {
+                console.error('Error enumerating devices:', err);
+            }
+        }
+
+        function handleVideoSourceChange() {
+            const source = document.getElementById('videoSourceSelect').value;
+            const cameraSelect = document.getElementById('cameraDeviceSelect');
+            const fileContainer = document.getElementById('fileInputContainer');
+            
+            cameraSelect.disabled = source !== 'camera';
+            fileContainer.style.display = source === 'file' ? 'block' : 'none';
+        }
+
+        function handleAudioSourceChange() {
+            const source = document.getElementById('audioSourceSelect').value;
+            const audioSelect = document.getElementById('audioDeviceSelect');
+            const fileContainer = document.getElementById('fileInputContainer');
+            
+            audioSelect.disabled = source !== 'microphone';
+            if (source === 'file') {
+                fileContainer.style.display = 'block';
+            }
+        }
+
+        async function startHostStream() {
+            try {
+                const videoSource = document.getElementById('videoSourceSelect').value;
+                const audioSource = document.getElementById('audioSourceSelect').value;
+                
+                let stream = new MediaStream();
+                
+                // Get video
+                if (videoSource === 'camera') {
+                    const deviceId = document.getElementById('cameraDeviceSelect').value;
+                    const videoStream = await navigator.mediaDevices.getUserMedia({
+                        video: deviceId ? { deviceId: { exact: deviceId } } : true
+                    });
+                    videoStream.getVideoTracks().forEach(t => stream.addTrack(t));
+                } else if (videoSource === 'screen') {
+                    const screenStream = await navigator.mediaDevices.getDisplayMedia({
+                        video: true,
+                        audio: audioSource === 'system'
+                    });
+                    screenStream.getVideoTracks().forEach(t => stream.addTrack(t));
+                    if (audioSource === 'system') {
+                        screenStream.getAudioTracks().forEach(t => stream.addTrack(t));
+                    }
+                } else if (videoSource === 'file') {
+                    // Handle file - create video element and capture
+                    const file = document.getElementById('mediaFileInput').files[0];
+                    if (file) {
+                        const fileStream = await createStreamFromFile(file);
+                        if (fileStream) {
+                            fileStream.getVideoTracks().forEach(t => stream.addTrack(t));
+                            if (audioSource === 'file') {
+                                fileStream.getAudioTracks().forEach(t => stream.addTrack(t));
+                            }
+                        }
+                    }
+                }
+                
+                // Get audio
+                if (audioSource === 'microphone') {
+                    const deviceId = document.getElementById('audioDeviceSelect').value;
+                    const audioStream = await navigator.mediaDevices.getUserMedia({
+                        audio: deviceId ? { deviceId: { exact: deviceId } } : true
+                    });
+                    audioStream.getAudioTracks().forEach(t => stream.addTrack(t));
+                }
+                
+                if (stream.getTracks().length === 0) {
+                    showToast('Please select at least one media source', 'error');
+                    return;
+                }
+                
+                state.localStream = stream;
+                state.isStreaming = true;
+                
+                // Clone the stream for local preview to isolate from WebRTC transmission
+                // This prevents browser tab mute from affecting the actual stream
+                const previewStream = new MediaStream();
+                stream.getTracks().forEach(track => {
+                    previewStream.addTrack(track);
+                });
+                
+                // Display local stream (preview only)
+                const video = document.getElementById('hostVideo');
+                video.srcObject = previewStream;
+                video.style.display = 'block';
+                document.getElementById('hostPlaceholder').style.display = 'none';
+                
+                // Update UI
+                document.getElementById('stopStreamBtn').style.display = 'inline-flex';
+                updateConnectionStatus('streaming', 'Live');
+                
+                // Show host controls
+                document.getElementById('hostStreamControls').style.display = 'flex';
+                
+                // Show playback controls if streaming from file
+                if (state.isFileSource && state.sourceMediaElement) {
+                    document.getElementById('playbackControls').style.display = 'flex';
+                    document.getElementById('timelineControls').style.display = 'flex';
+                    document.getElementById('playbackDivider').style.display = 'block';
+                    
+                    // Setup timeline updates
+                    state.isPlaying = true;
+                    document.getElementById('hostPlayPauseBtn').textContent = '⏸️';
+                    setupTimelineUpdates();
+                } else {
+                    document.getElementById('playbackControls').style.display = 'none';
+                    document.getElementById('timelineControls').style.display = 'none';
+                    document.getElementById('playbackDivider').style.display = 'none';
+                }
+                
+                // Reset control states
+                controlState.hostMicEnabled = true;
+                controlState.hostCamEnabled = true;
+                document.getElementById('hostMicBtn').classList.remove('muted');
+                document.getElementById('hostMicBtn').textContent = '🎤';
+                document.getElementById('hostCamBtn').classList.remove('muted');
+                document.getElementById('hostCamBtn').textContent = '📹';
+                
+                // Send stream to all connected viewers
+                for (const [viewerId] of state.viewers) {
+                    await createOfferForViewer(viewerId);
+                }
+                
+                // Broadcast that streaming has started
+                state.signaling.send('host-streaming', { isStreaming: true });
+                
+                showToast('Stream started!', 'success');
+            } catch (err) {
+                console.error('Error starting stream:', err);
+                showToast(`Error: ${err.message}`, 'error');
+            }
+        }
+
+        async function createStreamFromFile(file) {
+            return new Promise((resolve, reject) => {
+                const video = document.createElement('video');
+                video.src = URL.createObjectURL(file);
+                video.muted = true;
+                video.loop = true;
+                video.crossOrigin = 'anonymous';
+                
+                video.onloadedmetadata = async () => {
+                    try {
+                        await video.play();
+                        
+                        // Firefox uses mozCaptureStream, Chrome/Edge use captureStream
+                        let stream;
+                        if (typeof video.captureStream === 'function') {
+                            stream = video.captureStream();
+                        } else if (typeof video.mozCaptureStream === 'function') {
+                            stream = video.mozCaptureStream();
+                        } else {
+                            // captureStream might be disabled in Firefox for file:// URLs
+                            // Suggest using http server or camera/screen instead
+                            reject(new Error('Media capture not available. In Firefox, try running from a local web server (http://localhost) instead of file://, or use Camera/Screen share.'));
+                            return;
+                        }
+                        
+                        if (!stream || stream.getTracks().length === 0) {
+                            reject(new Error('Failed to capture stream from file. Try using camera or screen share.'));
+                            return;
+                        }
+                        
+                        console.log('Captured stream from file:', stream.getTracks().map(t => t.kind));
+                        
+                        // Store reference to source video for playback controls
+                        state.sourceMediaElement = video;
+                        state.isFileSource = true;
+                        resolve(stream);
+                    } catch (err) {
+                        console.error('Error capturing stream from file:', err);
+                        // Firefox may block captureStream on file:// URLs
+                        if (err.name === 'SecurityError' || err.message.includes('security')) {
+                            reject(new Error('Security restriction: Run from http://localhost instead of file://, or use Camera/Screen share.'));
+                        } else {
+                            reject(err);
+                        }
+                    }
+                };
+                
+                video.onerror = () => reject(new Error('Failed to load media file'));
+            });
+        }
+
+        function stopHostStream() {
+            if (state.localStream) {
+                state.localStream.getTracks().forEach(t => t.stop());
+                state.localStream = null;
+            }
+            
+            // Clean up source media element
+            if (state.sourceMediaElement) {
+                state.sourceMediaElement.pause();
+                state.sourceMediaElement.src = '';
+                state.sourceMediaElement = null;
+            }
+            state.isFileSource = false;
+            
+            // Stop timeline update interval
+            if (state.timelineInterval) {
+                clearInterval(state.timelineInterval);
+                state.timelineInterval = null;
+            }
+            
+            state.isStreaming = false;
+            
+            const video = document.getElementById('hostVideo');
+            video.srcObject = null;
+            video.style.display = 'none';
+            document.getElementById('hostPlaceholder').style.display = 'flex';
+            document.getElementById('stopStreamBtn').style.display = 'none';
+            
+            // Hide controls
+            document.getElementById('hostStreamControls').style.display = 'none';
+            document.getElementById('viewerStreamControls').style.display = 'none';
+            
+            // Hide playback controls
+            document.getElementById('playbackControls').style.display = 'none';
+            document.getElementById('timelineControls').style.display = 'none';
+            document.getElementById('playbackDivider').style.display = 'none';
+            
+            updateConnectionStatus('online', 'Hosting');
+            state.signaling.send('host-streaming', { isStreaming: false });
+            showToast('Stream stopped', 'info');
+        }
+
+        function stopAllStreams() {
+            stopHostStream();
+            state.connections.forEach(pc => pc.close());
+            state.connections.clear();
+            state.viewers.clear();
+            state.viewerStreams.clear();
+            if (state.signaling) {
+                state.signaling.close();
+            }
+        }
+
+        function copySessionId() {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(state.sessionId);
+                showToast('Session ID copied!', 'success');
+            } else {
+                // Fallback for non-secure contexts
+                prompt('Copy this Session ID:', state.sessionId);
+            }
+        }
+
+        function copySessionLink() {
+            const link = `${window.location.origin}${window.location.pathname}?session=${state.sessionId}`;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(link);
+                showToast('Session link copied!', 'success');
+            } else {
+                // Fallback for non-secure contexts
+                prompt('Copy this link:', link);
+            }
+        }
+
+        function updateViewerCount() {
+            const count = state.viewers.size;
+            console.log('Updating viewer count to:', count);
+            document.getElementById('viewerCount').textContent = count;
+        }
+
+        function updateViewerList() {
+            console.log('updateViewerList called, viewers:', state.viewers.size);
+            const container = document.getElementById('viewerList');
+            
+            if (!container) {
+                console.error('viewerList container not found!');
+                return;
+            }
+            
+            if (state.viewers.size === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">👻</div>
+                        <p>No viewers yet</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = '<ul class="viewer-list"></ul>';
+            const list = container.querySelector('.viewer-list');
+            
+            state.viewers.forEach((viewer, viewerId) => {
+                console.log('Adding viewer to list:', viewerId, viewer.name);
+                const item = document.createElement('li');
+                item.className = 'viewer-list-item';
+                item.innerHTML = `
+                    <div class="viewer-name">
+                        <div class="viewer-status ${viewer.isStreaming ? 'viewer-streaming' : ''}"></div>
+                        <span>${viewer.name}</span>
+                    </div>
+                    ${viewer.isStreaming ? '<span style="color: var(--accent-secondary); font-size: 0.75rem;">LIVE</span>' : ''}
+                `;
+                list.appendChild(item);
+            });
+            
+            console.log('Viewer list updated with', state.viewers.size, 'viewers');
+        }
+
+        function debugViewerState() {
+            console.log('=== DEBUG VIEWER STATE ===');
+            console.log('Session ID:', state.sessionId);
+            console.log('Role:', state.role);
+            console.log('Signaling peerId:', state.signaling?.peerId);
+            console.log('Viewers Map size:', state.viewers.size);
+            console.log('Viewers Map contents:');
+            state.viewers.forEach((v, k) => {
+                console.log('  -', k, ':', v.name, 'streaming:', v.isStreaming);
+            });
+            console.log('Connections Map size:', state.connections.size);
+            console.log('ViewerStreams Map size:', state.viewerStreams.size);
+            console.log('=========================');
+            
+            // Also show an alert with summary
+            let summary = `Session: ${state.sessionId}\nViewers: ${state.viewers.size}\n`;
+            state.viewers.forEach((v, k) => {
+                summary += `- ${v.name} (${k.substring(0,6)}...)\n`;
+            });
+            alert(summary);
+        }
+
+        function updateRequestQueue() {
+            const container = document.getElementById('requestQueue');
+            const badge = document.getElementById('requestCount');
+            badge.textContent = state.pendingRequests.length;
+            
+            if (state.pendingRequests.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon">📭</div>
+                        <p>No pending requests</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            container.innerHTML = state.pendingRequests.map((req, index) => `
+                <div class="request-item">
+                    <div class="request-header">
+                        <span class="request-user">${req.viewerName}</span>
+                        <span class="request-type ${req.type}">${req.type.toUpperCase()}</span>
+                    </div>
+                    <div class="request-actions">
+                        <button class="request-btn accept" onclick="approveRequest(${index})">✓ Accept</button>
+                        <button class="request-btn reject" onclick="rejectRequest(${index})">✗ Reject</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function approveRequest(index) {
+            const request = state.pendingRequests[index];
+            if (!request) return;
+            
+            state.signaling.send('request-approved', { 
+                type: request.type,
+                source: request.source
+            }, request.viewerId);
+            
+            state.pendingRequests.splice(index, 1);
+            updateRequestQueue();
+            showToast(`Approved ${request.viewerName}'s request`, 'success');
+        }
+
+        function rejectRequest(index) {
+            const request = state.pendingRequests[index];
+            if (!request) return;
+            
+            state.signaling.send('request-rejected', {}, request.viewerId);
+            
+            state.pendingRequests.splice(index, 1);
+            updateRequestQueue();
+            showToast(`Rejected ${request.viewerName}'s request`, 'info');
+        }
+
+        function addViewerTab(viewerId, viewerName) {
+            const tabsContainer = document.getElementById('hostPlayerTabs');
+            
+            // Check if tab already exists
+            if (document.querySelector(`[data-tab="viewer-${viewerId}"]`)) return;
+            
+            const tab = document.createElement('button');
+            tab.className = 'player-tab';
+            tab.dataset.tab = `viewer-${viewerId}`;
+            tab.innerHTML = `
+                📹 ${viewerName}
+                <button class="close-tab" onclick="event.stopPropagation(); kickViewerStream('${viewerId}')">×</button>
+            `;
+            tab.onclick = () => switchHostTab(`viewer-${viewerId}`);
+            tabsContainer.appendChild(tab);
+        }
+
+        function removeViewerTab(viewerId) {
+            const tab = document.querySelector(`[data-tab="viewer-${viewerId}"]`);
+            if (tab) {
+                tab.remove();
+            }
+            
+            // Remove the video element for this viewer
+            const viewerVideo = document.getElementById(`viewer-video-${viewerId}`);
+            if (viewerVideo) {
+                viewerVideo.srcObject = null;
+                viewerVideo.remove();
+            }
+            
+            // If we were viewing this tab, switch back to host stream
+            if (state.activeTab === `viewer-${viewerId}`) {
+                switchHostTab('host-stream');
+            }
+        }
+
+        // Alias for backward compatibility
+        function switchTab(tabId) {
+            switchHostTab(tabId);
+        }
+
+        function kickViewerStream(viewerId) {
+            state.signaling.send('kick-stream', {}, viewerId);
+            const viewer = state.viewers.get(viewerId);
+            if (viewer) {
+                viewer.isStreaming = false;
+            }
+            state.viewerStreams.delete(viewerId);
+            removeViewerTab(viewerId);
+            updateViewerList();
+            showToast('Viewer stream ended', 'info');
+        }
+
+        // ==========================================
+        // Viewer Functions
+        // ==========================================
+
+        let viewerName = generateViewerName();
+
+        function joinSession() {
+            let input = document.getElementById('joinSessionInput').value.trim();
+            
+            // Extract session ID from URL if full URL provided
+            if (input.includes('session=')) {
+                const match = input.match(/session=([A-Z0-9]+)/i);
+                if (match) input = match[1];
+            }
+            
+            if (!input) {
+                showToast('Please enter a session ID', 'error');
+                return;
+            }
+            
+            state.sessionId = input.toUpperCase();
+            state.userName = viewerName;
+            
+            document.getElementById('viewerSessionId').textContent = state.sessionId;
+            document.getElementById('viewerUserName').textContent = viewerName;
+            
+            // Initialize signaling (as viewer)
+            state.signaling = new SignalingChannel(state.sessionId, 'viewer');
+            setupViewerSignaling();
+            
+            // Wait for connection then announce join
+            const waitForConnection = () => {
+                if (state.signaling.connected) {
+                    console.log('Sending join message to session:', state.sessionId);
+                    state.signaling.send('join', { name: viewerName });
+                } else {
+                    setTimeout(waitForConnection, 100);
+                }
+            };
+            setTimeout(waitForConnection, 100);
+            
+            showScreen('viewerStreamScreen');
+            updateConnectionStatus('online', 'Connected');
+            
+            // Setup source change listener
+            document.getElementById('viewerSourceSelect').addEventListener('change', (e) => {
+                document.getElementById('viewerFileContainer').style.display = 
+                    e.target.value === 'file' ? 'block' : 'none';
+            });
+        }
+
+        function setupViewerSignaling() {
+            // Handle welcome from host
+            state.signaling.on('welcome', (data) => {
+                console.log('Received welcome from host:', data);
+                showToast('Connected to host session!', 'success');
+            });
+
+            // Handle host stream offer
+            state.signaling.on('offer', async (data, from) => {
+                console.log('========================================');
+                console.log('Received offer from host:', from);
+                console.log('Offer SDP length:', data.sdp?.length);
+                
+                try {
+                    // Check if we already have a connection (renegotiation)
+                    let pc = state.connections.get(from);
+                    let isRenegotiation = false;
+                    
+                    if (pc) {
+                        console.log('Existing connection found, state:', pc.signalingState, 'connectionState:', pc.connectionState);
+                        
+                        // If connection is closed or failed, create a new one
+                        if (pc.signalingState === 'closed' || pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+                            console.log('Connection is closed/failed, creating new one');
+                            pc.close();
+                            state.connections.delete(from);
+                            pc = null;
+                        } else {
+                            isRenegotiation = true;
+                        }
+                    }
+                    
+                    if (!pc) {
+                        console.log('Creating new peer connection');
+                        pc = new RTCPeerConnection({ iceServers: CONFIG.iceServers, iceCandidatePoolSize: CONFIG.iceCandidatePoolSize });
+                        state.connections.set(from, pc);
+                        pc.pendingCandidates = [];
+                    }
+                    
+                    // Always set ontrack handler (for both new and renegotiated connections)
+                    pc.ontrack = (event) => {
+                        console.log('========================================');
+                        console.log('RECEIVED TRACK FROM HOST!');
+                        console.log('Track kind:', event.track.kind);
+                        console.log('Track enabled:', event.track.enabled);
+                        console.log('Track readyState:', event.track.readyState);
+                        console.log('Streams:', event.streams.length);
+                        console.log('Is renegotiation:', isRenegotiation);
+                        console.log('========================================');
+                        
+                        const video = document.getElementById('viewerHostVideo');
+                        
+                        // Always update srcObject to get new tracks
+                        video.srcObject = event.streams[0];
+                        
+                        video.style.display = 'block';
+                        document.getElementById('viewerPlaceholder').style.display = 'none';
+                        
+                        // Video is already muted via HTML attribute for autoplay compatibility
+                        video.play().then(() => {
+                            console.log('Video playing successfully (muted)');
+                            if (!isRenegotiation) {
+                                showToast('Connected! Click 🔇 to unmute audio.', 'success');
+                            } else {
+                                showToast(`Received ${event.track.kind} stream`, 'info');
+                            }
+                        }).catch(e => {
+                            console.log('Autoplay prevented:', e);
+                            showToast('Click Play button to start video', 'info');
+                        });
+                        
+                        // Show viewer controls for host stream
+                        document.getElementById('viewerHostControls').style.display = 'flex';
+                    };
+
+                    // Set other handlers for both new and existing connections
+                    if (!isRenegotiation) {
+                        pc.onicecandidate = (event) => {
+                            if (event.candidate) {
+                                console.log('Viewer sending ICE candidate to host:', from);
+                                state.signaling.send('ice-candidate', event.candidate, from);
+                            } else {
+                                console.log('Viewer ICE gathering complete');
+                            }
+                        };
+
+                        pc.onconnectionstatechange = () => {
+                            console.log('Viewer connection state:', pc.connectionState);
+                            if (pc.connectionState === 'connected') {
+                                console.log('SUCCESS: Connected to host!');
+                            }
+                            if (pc.connectionState === 'failed') {
+                                console.error('Connection to host FAILED');
+                            }
+                        };
+
+                        pc.oniceconnectionstatechange = () => {
+                            console.log('Viewer ICE state:', pc.iceConnectionState);
+                            if (pc.iceConnectionState === 'failed') {
+                                console.error('ICE connection failed, attempting restart...');
+                                pc.restartIce();
+                            }
+                        };
+                        
+                        pc.onsignalingstatechange = () => {
+                            console.log('Viewer signaling state:', pc.signalingState);
+                        };
+                    }
+                    
+                    console.log('Setting remote description...');
+                    await pc.setRemoteDescription(new RTCSessionDescription(data));
+                    console.log('Remote description set successfully');
+                    
+                    // Process any pending ICE candidates
+                    if (pc.pendingCandidates && pc.pendingCandidates.length > 0) {
+                        console.log('Processing', pc.pendingCandidates.length, 'pending ICE candidates');
+                        for (const candidate of pc.pendingCandidates) {
+                            await pc.addIceCandidate(new RTCIceCandidate(candidate));
+                        }
+                        pc.pendingCandidates = [];
+                    }
+                    
+                    console.log('Creating answer...');
+                    const answer = await pc.createAnswer();
+                    console.log('Answer created, SDP length:', answer.sdp.length);
+                    
+                    await pc.setLocalDescription(answer);
+                    console.log('Local description set, sending answer to host:', from);
+                    state.signaling.send('answer', pc.localDescription, from);
+                    console.log('Answer sent to host');
+                    console.log('========================================');
+                } catch (err) {
+                    console.error('Error handling offer:', err);
+                    showToast('Error connecting to host', 'error');
+                }
+            });
+
+            state.signaling.on('ice-candidate', async (data, from) => {
+                console.log('Received ICE candidate from:', from);
+                const pc = state.connections.get(from);
+                if (pc && data) {
+                    try {
+                        if (pc.remoteDescription) {
+                            await pc.addIceCandidate(new RTCIceCandidate(data));
+                            console.log('Added ICE candidate successfully');
+                        } else {
+                            console.log('Remote description not set yet, queuing ICE candidate');
+                            if (!pc.pendingCandidates) pc.pendingCandidates = [];
+                            pc.pendingCandidates.push(data);
+                        }
+                    } catch (err) {
+                        console.error('Error adding ICE candidate:', err);
+                    }
+                } else {
+                    console.log('No peer connection found for:', from, 'Available:', Array.from(state.connections.keys()));
+                }
+            });
+
+            // Handle host streaming status
+            state.signaling.on('host-streaming', (data) => {
+                if (!data.isStreaming) {
+                    document.getElementById('viewerHostVideo').style.display = 'none';
+                    document.getElementById('viewerHostControls').style.display = 'none';
+                    document.getElementById('viewerPlaceholder').style.display = 'flex';
+                    document.getElementById('viewerPlaceholder').innerHTML = `
+                        <div class="player-placeholder-icon">⏸️</div>
+                        <p>Host stream paused</p>
+                    `;
+                }
+            });
+
+            // Handle request approval/rejection
+            state.signaling.on('request-approved', async (data) => {
+                showToast('Your stream request was approved! Click "Start Streaming" to begin.', 'success');
+                const status = document.getElementById('viewerRequestStatus');
+                status.className = 'request-status approved';
+                status.innerHTML = '✓ Approved! <button class="btn btn-primary" onclick="startViewerStream(\'' + data.type + '\', \'' + data.source + '\')" style="margin-left: 10px; padding: 8px 15px;">▶ Start Streaming</button>';
+                state.approvedRequest = { type: data.type, source: data.source };
+            });
+
+            state.signaling.on('request-rejected', () => {
+                showToast('Your stream request was rejected', 'error');
+                const status = document.getElementById('viewerRequestStatus');
+                status.className = 'request-status rejected';
+                status.textContent = '✗ Request rejected';
+                setTimeout(() => {
+                    status.style.display = 'none';
+                    document.getElementById('submitRequestBtn').disabled = false;
+                }, 3000);
+            });
+
+            // Handle host answer to viewer stream
+            state.signaling.on('viewer-stream-answer', async (data) => {
+                const pc = state.connections.get('viewer-to-host');
+                if (pc) {
+                    await pc.setRemoteDescription(new RTCSessionDescription(data));
+                }
+            });
+
+            state.signaling.on('host-ice-candidate', async (data) => {
+                const pc = state.connections.get('viewer-to-host');
+                if (pc && data) {
+                    try {
+                        await pc.addIceCandidate(new RTCIceCandidate(data));
+                    } catch (err) {
+                        console.error('Error adding host ICE candidate:', err);
+                    }
+                }
+            });
+            
+            // Handle viewer-ice-candidate (ignore if not for us, or handle if we're relaying)
+            state.signaling.on('viewer-ice-candidate', async (data, from) => {
+                // This is typically for host, but may be received during relay
+                console.log('Received viewer-ice-candidate from:', from, '(ignoring on viewer side)');
+            });
+
+            // Handle kick from host
+            state.signaling.on('kick-stream', () => {
+                stopViewerStream();
+                showToast('Host ended your stream', 'info');
+            });
+            
+            // Handle stream control from host (pause/play)
+            state.signaling.on('stream-control', (data) => {
+                console.log('Received stream control from host:', data);
+                
+                if (data.action === 'pause') {
+                    // Pause source media element if it's a file
+                    if (state.sourceMediaElement) {
+                        state.sourceMediaElement.pause();
+                        state.isPlaying = false;
+                    }
+                    // Also pause local preview
+                    const preview = document.getElementById('viewerMyStreamVideo');
+                    if (preview) preview.pause();
+                    
+                    showToast('Host paused your stream', 'info');
+                } else if (data.action === 'play') {
+                    // Resume source media element
+                    if (state.sourceMediaElement) {
+                        state.sourceMediaElement.play();
+                        state.isPlaying = true;
+                    }
+                    // Also resume local preview
+                    const preview = document.getElementById('viewerMyStreamVideo');
+                    if (preview) preview.play().catch(e => console.log('Play error:', e));
+                    
+                    showToast('Host resumed your stream', 'info');
+                }
+            });
+            
+            // Handle relay control from host (pause/play relayed content)
+            state.signaling.on('relay-control', (data) => {
+                console.log('Received relay control from host:', data);
+                
+                const hostVideo = document.getElementById('viewerHostVideo');
+                if (!hostVideo) return;
+                
+                if (data.action === 'pause') {
+                    hostVideo.pause();
+                    showToast('Stream paused', 'info');
+                } else if (data.action === 'play') {
+                    hostVideo.play().catch(e => console.log('Play error:', e));
+                    showToast('Stream resumed', 'info');
+                }
+            });
+        }
+
+        function submitStreamRequest() {
+            const includeVideo = document.getElementById('requestVideo').checked;
+            const includeAudio = document.getElementById('requestAudio').checked;
+            const source = document.getElementById('viewerSourceSelect').value;
+            
+            if (!includeVideo && !includeAudio) {
+                showToast('Please select at least video or audio', 'error');
+                return;
+            }
+            
+            let type = 'both';
+            if (includeVideo && !includeAudio) type = 'video';
+            if (!includeVideo && includeAudio) type = 'audio';
+            
+            console.log('========================================');
+            console.log('SENDING STREAM REQUEST');
+            console.log('Type:', type);
+            console.log('Source:', source);
+            console.log('Signaling connected:', state.signaling?.connected);
+            console.log('========================================');
+            
+            state.signaling.send('stream-request', { type, source });
+            
+            const status = document.getElementById('viewerRequestStatus');
+            status.className = 'request-status pending';
+            status.textContent = '⏳ Request pending approval...';
+            status.style.display = 'block';
+            document.getElementById('submitRequestBtn').disabled = true;
+            
+            showToast('Stream request sent to host', 'info');
+        }
+
+        async function startViewerStream(type, source) {
+            console.log('Starting viewer stream:', type, source);
+            
+            // Hide the status/start button
+            document.getElementById('viewerRequestStatus').style.display = 'none';
+            
+            try {
+                let stream;
+                
+                if (source === 'camera') {
+                    // Check if mediaDevices is available (requires HTTPS or localhost)
+                    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                        showToast('Camera/mic requires HTTPS. Use file source instead, or access via localhost.', 'error');
+                        document.getElementById('submitRequestBtn').disabled = false;
+                        return;
+                    }
+                    const constraints = {};
+                    if (type === 'video' || type === 'both') constraints.video = true;
+                    if (type === 'audio' || type === 'both') constraints.audio = true;
+                    console.log('Getting user media with constraints:', constraints);
+                    stream = await navigator.mediaDevices.getUserMedia(constraints);
+                } else if (source === 'screen') {
+                    // Check if getDisplayMedia is available
+                    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+                        showToast('Screen share requires HTTPS. Use file source instead, or access via localhost.', 'error');
+                        document.getElementById('submitRequestBtn').disabled = false;
+                        return;
+                    }
+                    console.log('Getting display media');
+                    stream = await navigator.mediaDevices.getDisplayMedia({
+                        video: type !== 'audio',
+                        audio: type !== 'video'
+                    });
+                } else if (source === 'file') {
+                    const file = document.getElementById('viewerMediaFile').files[0];
+                    if (!file) {
+                        showToast('Please select a media file', 'error');
+                        document.getElementById('submitRequestBtn').disabled = false;
+                        return;
+                    }
+                    stream = await createStreamFromFile(file);
+                }
+                
+                if (!stream) {
+                    showToast('Failed to get media stream', 'error');
+                    document.getElementById('submitRequestBtn').disabled = false;
+                    return;
+                }
+                
+                console.log('Got stream with tracks:', stream.getTracks().map(t => t.kind));
+                state.localStream = stream;
+                
+                // Show preview in main player area
+                const myStreamVideo = document.getElementById('viewerMyStreamVideo');
+                myStreamVideo.srcObject = stream;
+                myStreamVideo.play().catch(e => console.log('Preview autoplay prevented:', e));
+                
+                // Show sidebar status panel
+                document.getElementById('myStreamPanel').style.display = 'block';
+                
+                // Add viewer tab in player tabs
+                const tabsContainer = document.getElementById('viewerPlayerTabs');
+                if (!document.querySelector('[data-tab="my-stream"]')) {
+                    const tab = document.createElement('button');
+                    tab.className = 'player-tab';
+                    tab.dataset.tab = 'my-stream';
+                    tab.textContent = '📹 My Stream';
+                    tab.onclick = () => switchViewerTab('my-stream');
+                    tabsContainer.appendChild(tab);
+                }
+                
+                // Switch to My Stream tab
+                switchViewerTab('my-stream');
+                
+                // Create peer connection to host
+                const pc = new RTCPeerConnection({ iceServers: CONFIG.iceServers, iceCandidatePoolSize: CONFIG.iceCandidatePoolSize });
+                state.connections.set('viewer-to-host', pc);
+                
+                stream.getTracks().forEach(track => {
+                    console.log('Adding track to viewer->host connection:', track.kind);
+                    pc.addTrack(track, stream);
+                });
+                
+                pc.onicecandidate = (event) => {
+                    if (event.candidate) {
+                        console.log('Viewer sending ICE candidate to host');
+                        state.signaling.send('viewer-ice-candidate', event.candidate);
+                    }
+                };
+                
+                pc.onconnectionstatechange = () => {
+                    console.log('Viewer->Host connection state:', pc.connectionState);
+                    if (pc.connectionState === 'connected') {
+                        showToast('Streaming to host!', 'success');
+                    }
+                };
+                
+                const offer = await pc.createOffer();
+                await pc.setLocalDescription(offer);
+                console.log('Sending viewer stream offer to host');
+                state.signaling.send('viewer-stream-offer', pc.localDescription);
+                
+                // Show viewer's own stream controls
+                document.getElementById('viewerOwnStreamControls').style.display = 'flex';
+                
+                // Reset control states
+                controlState.viewerOwnMicEnabled = true;
+                controlState.viewerOwnCamEnabled = true;
+                document.getElementById('viewerOwnMicBtn').classList.remove('muted');
+                document.getElementById('viewerOwnMicBtn').textContent = '🎤';
+                document.getElementById('viewerOwnCamBtn').classList.remove('muted');
+                document.getElementById('viewerOwnCamBtn').textContent = '📹';
+                
+                updateConnectionStatus('streaming', 'Streaming');
+            } catch (err) {
+                console.error('Error starting viewer stream:', err);
+                showToast(`Error: ${err.message}`, 'error');
+                document.getElementById('submitRequestBtn').disabled = false;
+            }
+        }
+
+        function stopViewerStream() {
+            if (state.localStream) {
+                state.localStream.getTracks().forEach(t => t.stop());
+                state.localStream = null;
+            }
+            
+            const pc = state.connections.get('viewer-to-host');
+            if (pc) {
+                pc.close();
+                state.connections.delete('viewer-to-host');
+            }
+            
+            document.getElementById('myStreamPanel').style.display = 'none';
+            document.getElementById('viewerMyStreamVideo').srcObject = null;
+            document.getElementById('viewerMyStreamVideo').style.display = 'none';
+            document.getElementById('submitRequestBtn').disabled = false;
+            
+            // Hide viewer's own stream controls
+            document.getElementById('viewerOwnStreamControls').style.display = 'none';
+            
+            // Remove my stream tab
+            const myTab = document.querySelector('[data-tab="my-stream"]');
+            if (myTab) myTab.remove();
+            
+            // Switch back to host tab
+            switchViewerTab('host-view');
+            
+            state.signaling.send('viewer-stream-stop', {});
+            updateConnectionStatus('online', 'Connected');
+            showToast('Stopped streaming', 'info');
+        }
+        
+        // Switch between tabs in viewer player
+        function switchViewerTab(tabId) {
+            // Update tab buttons
+            document.querySelectorAll('#viewerPlayerTabs .player-tab').forEach(t => t.classList.remove('active'));
+            const activeTab = document.querySelector(`[data-tab="${tabId}"]`);
+            if (activeTab) activeTab.classList.add('active');
+            
+            const hostVideo = document.getElementById('viewerHostVideo');
+            const myStreamVideo = document.getElementById('viewerMyStreamVideo');
+            const placeholder = document.getElementById('viewerPlaceholder');
+            const hostControls = document.getElementById('viewerHostControls');
+            const ownControls = document.getElementById('viewerOwnStreamControls');
+            
+            if (tabId === 'host-view') {
+                // Show host stream
+                myStreamVideo.style.display = 'none';
+                ownControls.style.display = 'none';
+                
+                if (hostVideo.srcObject) {
+                    hostVideo.style.display = 'block';
+                    placeholder.style.display = 'none';
+                    hostControls.style.display = 'flex';
+                } else {
+                    hostVideo.style.display = 'none';
+                    placeholder.style.display = 'flex';
+                    hostControls.style.display = 'none';
+                }
+            } else if (tabId === 'my-stream') {
+                // Show my stream
+                hostVideo.style.display = 'none';
+                placeholder.style.display = 'none';
+                hostControls.style.display = 'none';
+                
+                if (state.localStream) {
+                    myStreamVideo.style.display = 'block';
+                    ownControls.style.display = 'flex';
+                }
+            }
+            
+            state.viewerActiveTab = tabId;
+        }
+
+        function leaveSession() {
+            stopViewerStream();
+            
+            state.connections.forEach(pc => pc.close());
+            state.connections.clear();
+            
+            if (state.signaling) {
+                state.signaling.send('leave', {});
+                state.signaling.close();
+            }
+            
+            document.getElementById('viewerHostVideo').style.display = 'none';
+            document.getElementById('viewerHostVideo').srcObject = null;
+            document.getElementById('viewerPlaceholder').style.display = 'flex';
+            
+            // Hide all viewer controls
+            document.getElementById('viewerHostControls').style.display = 'none';
+            document.getElementById('viewerOwnStreamControls').style.display = 'none';
+            
+            updateConnectionStatus('offline', 'Offline');
+            showScreen('roleScreen');
+        }
+
+        // ==========================================
+        // Media Control Functions
+        // ==========================================
+
+        // Track control states
+        const controlState = {
+            hostMicEnabled: true,
+            hostCamEnabled: true,
+            hostMonitorEnabled: false,
+            viewerMuted: false,
+            relayAudio: false,
+            relayVideo: false,
+            currentViewerId: null,
+            viewerHostMuted: true,  // Start muted for autoplay compatibility
+            viewerOwnMicEnabled: true,
+            viewerOwnCamEnabled: true,
+            viewerOwnMonitorEnabled: false  // Start muted to prevent feedback
+        };
+
+        // === PLAYBACK CONTROLS (for file-based streams) ===
+
+        // Format time in M:SS or H:MM:SS
+        function formatTime(seconds) {
+            if (isNaN(seconds)) return '0:00';
+            const h = Math.floor(seconds / 3600);
+            const m = Math.floor((seconds % 3600) / 60);
+            const s = Math.floor(seconds % 60);
+            if (h > 0) {
+                return `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+            }
+            return `${m}:${s.toString().padStart(2, '0')}`;
+        }
+
+        // Setup timeline update interval
+        function setupTimelineUpdates() {
+            if (state.timelineInterval) {
+                clearInterval(state.timelineInterval);
+            }
+            
+            state.timelineInterval = setInterval(() => {
+                if (state.sourceMediaElement) {
+                    const current = state.sourceMediaElement.currentTime;
+                    const duration = state.sourceMediaElement.duration;
+                    
+                    document.getElementById('currentTime').textContent = formatTime(current);
+                    document.getElementById('totalTime').textContent = formatTime(duration);
+                    
+                    if (duration > 0) {
+                        document.getElementById('hostTimeline').value = (current / duration) * 100;
+                    }
+                }
+            }, 250);
+        }
+
+        // Toggle play/pause for host stream (viewer side)
+        function toggleHostPlayPause() {
+            const video = document.getElementById('viewerHostVideo');
+            if (!video || !video.srcObject) return;
+            
+            if (video.paused) {
+                video.play();
+                document.getElementById('hostPlayPauseBtn').textContent = '⏸';
+            } else {
+                video.pause();
+                document.getElementById('hostPlayPauseBtn').textContent = '▶';
+            }
+        }
+
+        // Seek to position (for host's file-based streams)
+        function seekHostStream(value) {
+            if (!state.sourceMediaElement) return;
+            
+            const duration = state.sourceMediaElement.duration;
+            if (duration > 0) {
+                state.sourceMediaElement.currentTime = (value / 100) * duration;
+            }
+        }
+
+        // Restart stream from beginning
+        function restartHostStream() {
+            if (!state.sourceMediaElement) return;
+            
+            state.sourceMediaElement.currentTime = 0;
+            if (!state.isPlaying) {
+                state.sourceMediaElement.play();
+                state.isPlaying = true;
+                document.getElementById('hostPlayPauseBtn').textContent = '⏸️';
+            }
+        }
+
+        // === VIEWER STREAM PLAYBACK (Host viewing viewer's stream) ===
+
+        // Toggle play/pause for viewer stream (on host side)
+        // This sends a command to the viewer to pause/play their source
+        function toggleViewerPlayPause() {
+            if (!controlState.currentViewerId) return;
+            
+            const viewerVideo = document.getElementById(`viewer-video-${controlState.currentViewerId}`);
+            if (!viewerVideo) return;
+            
+            const shouldPause = !viewerVideo.paused;
+            
+            // Send control message to the source viewer
+            state.signaling.send('stream-control', { 
+                action: shouldPause ? 'pause' : 'play' 
+            }, controlState.currentViewerId);
+            
+            // If relaying, also send control to all other viewers
+            if (controlState.relayAudio || controlState.relayVideo) {
+                for (const [viewerId] of state.viewers) {
+                    if (viewerId !== controlState.currentViewerId) {
+                        state.signaling.send('relay-control', { 
+                            action: shouldPause ? 'pause' : 'play',
+                            sourceViewerId: controlState.currentViewerId
+                        }, viewerId);
+                    }
+                }
+            }
+            
+            // Also pause/play locally
+            if (shouldPause) {
+                viewerVideo.pause();
+                document.getElementById('viewerPlayPauseBtn').textContent = '▶';
+                showToast('Paused viewer stream', 'info');
+            } else {
+                viewerVideo.play();
+                document.getElementById('viewerPlayPauseBtn').textContent = '⏸';
+                showToast('Resumed viewer stream', 'info');
+            }
+        }
+        
+        // Stop viewer's stream completely
+        function stopViewerStreamFromHost() {
+            if (!controlState.currentViewerId) return;
+            
+            // Send kick message to viewer
+            state.signaling.send('kick-stream', {}, controlState.currentViewerId);
+            
+            // Clean up locally
+            const viewerVideo = document.getElementById(`viewer-video-${controlState.currentViewerId}`);
+            if (viewerVideo) {
+                viewerVideo.srcObject = null;
+                viewerVideo.remove();
+            }
+            
+            // Remove viewer stream and tab
+            state.viewerStreams.delete(controlState.currentViewerId);
+            const viewer = state.viewers.get(controlState.currentViewerId);
+            if (viewer) {
+                viewer.isStreaming = false;
+            }
+            
+            // Remove tab
+            const tab = document.querySelector(`[data-tab="viewer-${controlState.currentViewerId}"]`);
+            if (tab) tab.remove();
+            
+            // Switch back to host tab
+            switchHostTab('host-stream');
+            updateViewerList();
+            
+            showToast('Stopped viewer stream', 'info');
+        }
+
+        // Seek viewer stream (note: seeking live WebRTC streams is limited)
+        function seekViewerStream(value) {
+            if (!controlState.currentViewerId) return;
+            
+            const viewerVideo = document.getElementById(`viewer-video-${controlState.currentViewerId}`);
+            if (!viewerVideo) return;
+            
+            const duration = viewerVideo.duration;
+            if (duration > 0 && isFinite(duration)) {
+                viewerVideo.currentTime = (value / 100) * duration;
+            }
+        }
+
+        // Update viewer stream timeline
+        function updateViewerTimeline() {
+            if (!controlState.currentViewerId) return;
+            
+            const viewerVideo = document.getElementById(`viewer-video-${controlState.currentViewerId}`);
+            if (!viewerVideo) return;
+            
+            const current = viewerVideo.currentTime;
+            const duration = viewerVideo.duration;
+            
+            const currentTimeEl = document.getElementById('viewerCurrentTime');
+            const durationEl = document.getElementById('viewerDuration');
+            const timelineEl = document.getElementById('viewerTimeline');
+            
+            if (currentTimeEl && isFinite(current)) {
+                currentTimeEl.textContent = formatTime(current);
+            }
+            
+            if (durationEl && timelineEl) {
+                if (isFinite(duration) && duration > 0) {
+                    durationEl.textContent = formatTime(duration);
+                    timelineEl.value = (current / duration) * 100;
+                } else {
+                    durationEl.textContent = 'LIVE';
+                    timelineEl.value = 100;
+                }
+            }
+        }
+
+        // === VIEWER WATCHING HOST STREAM ===
+
+        // Toggle play/pause for host stream (on viewer side)
+        function toggleHostPlayPauseViewer() {
+            const video = document.getElementById('viewerHostVideo');
+            if (!video || !video.srcObject) return;
+            
+            if (video.paused) {
+                video.play();
+                document.getElementById('hostPlayPauseBtn').textContent = '⏸';
+            } else {
+                video.pause();
+                document.getElementById('hostPlayPauseBtn').textContent = '▶';
+            }
+        }
+
+        // Update host stream timeline (viewer side)
+        function updateHostTimelineViewer() {
+            const video = document.getElementById('viewerHostVideo');
+            if (!video) return;
+            
+            const current = video.currentTime;
+            const duration = video.duration;
+            
+            if (isFinite(current)) {
+                document.getElementById('hostCurrentTime').textContent = formatTime(current);
+            }
+            
+            if (isFinite(duration) && duration > 0) {
+                document.getElementById('hostDuration').textContent = formatTime(duration);
+                document.getElementById('hostTimeline').value = (current / duration) * 100;
+            } else {
+                document.getElementById('hostDuration').textContent = 'LIVE';
+                document.getElementById('hostTimeline').value = 100;
+            }
+        }
+
+        // Start timeline update intervals
+        let timelineUpdateInterval = null;
+        function startTimelineUpdates() {
+            if (timelineUpdateInterval) {
+                clearInterval(timelineUpdateInterval);
+            }
+            
+            timelineUpdateInterval = setInterval(() => {
+                // Update viewer stream timeline (host watching viewer)
+                if (state.activeTab && state.activeTab.startsWith('viewer-')) {
+                    updateViewerTimeline();
+                }
+                
+                // Update host stream timeline (viewer watching host)
+                if (state.role === 'viewer') {
+                    updateHostTimelineViewer();
+                }
+            }, 250);
+        }
+
+        // === HOST CONTROLS ===
+
+        // Toggle host microphone
+        function toggleHostMic() {
+            if (!state.localStream) return;
+            
+            const audioTracks = state.localStream.getAudioTracks();
+            controlState.hostMicEnabled = !controlState.hostMicEnabled;
+            
+            audioTracks.forEach(track => {
+                track.enabled = controlState.hostMicEnabled;
+            });
+            
+            const btn = document.getElementById('hostMicBtn');
+            btn.classList.toggle('muted', !controlState.hostMicEnabled);
+            btn.textContent = controlState.hostMicEnabled ? '🎤' : '🔇';
+            
+            showToast(controlState.hostMicEnabled ? 'Microphone enabled' : 'Microphone muted', 'info');
+        }
+
+        // Toggle host camera
+        function toggleHostCam() {
+            if (!state.localStream) return;
+            
+            const videoTracks = state.localStream.getVideoTracks();
+            controlState.hostCamEnabled = !controlState.hostCamEnabled;
+            
+            videoTracks.forEach(track => {
+                track.enabled = controlState.hostCamEnabled;
+            });
+            
+            const btn = document.getElementById('hostCamBtn');
+            btn.classList.toggle('muted', !controlState.hostCamEnabled);
+            btn.textContent = controlState.hostCamEnabled ? '📹' : '📷';
+            
+            showToast(controlState.hostCamEnabled ? 'Camera enabled' : 'Camera disabled', 'info');
+        }
+
+        // Toggle host self-monitoring (hear your own audio)
+        function toggleHostMonitor() {
+            const video = document.getElementById('hostVideo');
+            controlState.hostMonitorEnabled = !controlState.hostMonitorEnabled;
+            
+            video.muted = !controlState.hostMonitorEnabled;
+            
+            const btn = document.getElementById('hostMonitorBtn');
+            btn.classList.toggle('active', controlState.hostMonitorEnabled);
+            btn.textContent = controlState.hostMonitorEnabled ? '🔊' : '🔇';
+            
+            if (controlState.hostMonitorEnabled) {
+                const volume = document.getElementById('hostMonitorVolume').value;
+                video.volume = volume / 100;
+            }
+        }
+
+        // Set host monitor volume
+        function setHostMonitorVolume(value) {
+            const video = document.getElementById('hostVideo');
+            video.volume = value / 100;
+            
+            if (value > 0 && !controlState.hostMonitorEnabled) {
+                toggleHostMonitor();
+            }
+        }
+
+        // Switch host tab and show appropriate controls
+        function switchHostTab(tabId) {
+            const previousTab = state.activeTab;
+            state.activeTab = tabId;
+            
+            document.querySelectorAll('#hostPlayerTabs .player-tab').forEach(t => t.classList.remove('active'));
+            document.querySelector(`[data-tab="${tabId}"]`)?.classList.add('active');
+            
+            const hostVideo = document.getElementById('hostVideo');
+            const placeholder = document.getElementById('hostPlaceholder');
+            const hostControls = document.getElementById('hostStreamControls');
+            const viewerControls = document.getElementById('viewerStreamControls');
+            const playerContent = document.getElementById('hostPlayerContent');
+            
+            // Hide all viewer video elements (but don't pause them!)
+            playerContent.querySelectorAll('.viewer-video-element').forEach(v => {
+                v.style.visibility = 'hidden';
+                v.style.position = 'absolute';
+            });
+            
+            if (tabId === 'host-stream') {
+                // Show host stream
+                hostVideo.style.display = state.isStreaming ? 'block' : 'none';
+                hostVideo.style.visibility = 'visible';
+                hostVideo.style.position = 'relative';
+                placeholder.style.display = state.isStreaming ? 'none' : 'flex';
+                
+                // Don't change srcObject - it should already be set
+                if (!hostVideo.srcObject && state.localStream) {
+                    hostVideo.srcObject = state.localStream;
+                }
+                hostVideo.muted = !controlState.hostMonitorEnabled;
+                
+                // Show host controls, hide viewer controls
+                hostControls.style.display = state.isStreaming ? 'flex' : 'none';
+                viewerControls.style.display = 'none';
+                controlState.currentViewerId = null;
+            } else if (tabId.startsWith('viewer-')) {
+                const viewerId = tabId.replace('viewer-', '');
+                const viewerStream = state.viewerStreams.get(viewerId);
+                const viewer = state.viewers.get(viewerId);
+                
+                // Hide host video
+                hostVideo.style.visibility = 'hidden';
+                hostVideo.style.position = 'absolute';
+                placeholder.style.display = 'none';
+                
+                if (viewerStream) {
+                    // Get or create video element for this viewer
+                    let viewerVideo = document.getElementById(`viewer-video-${viewerId}`);
+                    if (!viewerVideo) {
+                        viewerVideo = document.createElement('video');
+                        viewerVideo.id = `viewer-video-${viewerId}`;
+                        viewerVideo.className = 'viewer-video-element';
+                        viewerVideo.autoplay = true;
+                        viewerVideo.playsinline = true;
+                        viewerVideo.style.width = '100%';
+                        viewerVideo.style.height = '100%';
+                        viewerVideo.style.objectFit = 'contain';
+                        viewerVideo.srcObject = viewerStream;
+                        viewerVideo.volume = document.getElementById('viewerVolumeSlider').value / 100;
+                        viewerVideo.muted = false; // Ensure NOT muted for host to hear viewer
+                        playerContent.appendChild(viewerVideo);
+                        
+                        console.log('Created viewer video element:', viewerId, 'muted:', viewerVideo.muted, 'volume:', viewerVideo.volume);
+                        
+                        // Ensure video plays with audio
+                        viewerVideo.play().then(() => {
+                            console.log('Viewer video playing, muted:', viewerVideo.muted);
+                        }).catch(e => {
+                            console.log('Autoplay prevented for viewer video:', e);
+                            // Try muted first, then unmute
+                            viewerVideo.muted = true;
+                            viewerVideo.play().then(() => {
+                                viewerVideo.muted = false;
+                                console.log('Viewer video playing after muted workaround');
+                            });
+                        });
+                    }
+                    
+                    // Show this viewer's video
+                    viewerVideo.style.visibility = 'visible';
+                    viewerVideo.style.position = 'relative';
+                    viewerVideo.style.display = 'block';
+                    
+                    // Update viewer name in controls
+                    document.getElementById('currentViewerName').textContent = viewer?.name || 'Viewer';
+                    
+                    // Show viewer controls, hide host controls
+                    hostControls.style.display = 'none';
+                    viewerControls.style.display = 'flex';
+                    controlState.currentViewerId = viewerId;
+                    
+                    // Update control states for this viewer
+                    updateViewerControlsUI();
+                    
+                    // Update play/pause button state
+                    const playPauseBtn = document.getElementById('viewerPlayPauseBtn');
+                    if (playPauseBtn) {
+                        playPauseBtn.textContent = viewerVideo.paused ? '▶' : '⏸';
+                    }
+                }
+            }
+        }
+
+        // Update viewer controls UI based on current state
+        function updateViewerControlsUI() {
+            const muteBtn = document.getElementById('viewerMuteBtn');
+            const volumeSlider = document.getElementById('viewerVolumeSlider');
+            const relayAudioBtn = document.getElementById('relayAudioBtn');
+            const relayVideoBtn = document.getElementById('relayVideoBtn');
+            
+            muteBtn.textContent = controlState.viewerMuted ? '🔇' : '🔊';
+            muteBtn.classList.toggle('muted', controlState.viewerMuted);
+            
+            relayAudioBtn.classList.toggle('active', controlState.relayAudio);
+            relayVideoBtn.classList.toggle('active', controlState.relayVideo);
+        }
+
+        // Toggle mute for current viewer stream
+        function toggleViewerMute() {
+            if (!controlState.currentViewerId) return;
+            
+            const viewerVideo = document.getElementById(`viewer-video-${controlState.currentViewerId}`);
+            if (!viewerVideo) return;
+            
+            controlState.viewerMuted = !controlState.viewerMuted;
+            viewerVideo.muted = controlState.viewerMuted;
+            
+            updateViewerControlsUI();
+            showToast(controlState.viewerMuted ? 'Viewer muted' : 'Viewer unmuted', 'info');
+        }
+
+        // Set viewer volume
+        function setViewerVolume(value) {
+            if (!controlState.currentViewerId) return;
+            
+            const viewerVideo = document.getElementById(`viewer-video-${controlState.currentViewerId}`);
+            if (!viewerVideo) return;
+            
+            viewerVideo.volume = value / 100;
+            
+            if (value > 0 && controlState.viewerMuted) {
+                controlState.viewerMuted = false;
+                viewerVideo.muted = false;
+                updateViewerControlsUI();
+            }
+        }
+
+        // Toggle relay audio from viewer to all viewers
+        function toggleRelayAudio() {
+            controlState.relayAudio = !controlState.relayAudio;
+            updateViewerControlsUI();
+            
+            if (controlState.relayAudio) {
+                startRelayToViewers('audio');
+                showToast('Relaying viewer audio to all viewers', 'success');
+            } else {
+                stopRelayToViewers('audio');
+                showToast('Stopped relaying audio', 'info');
+            }
+        }
+
+        // Toggle relay video from viewer to all viewers
+        function toggleRelayVideo() {
+            controlState.relayVideo = !controlState.relayVideo;
+            updateViewerControlsUI();
+            
+            if (controlState.relayVideo) {
+                startRelayToViewers('video');
+                showToast('Relaying viewer video to all viewers', 'success');
+            } else {
+                stopRelayToViewers('video');
+                showToast('Stopped relaying video', 'info');
+            }
+        }
+        
+        // Start relaying viewer stream to all other viewers
+        async function startRelayToViewers(trackType) {
+            const sourceViewerId = controlState.currentViewerId;
+            if (!sourceViewerId) return;
+            
+            const viewerStream = state.viewerStreams.get(sourceViewerId);
+            if (!viewerStream) {
+                showToast('No viewer stream to relay', 'error');
+                return;
+            }
+            
+            // Get tracks to relay
+            const tracksToRelay = trackType === 'audio' 
+                ? viewerStream.getAudioTracks() 
+                : viewerStream.getVideoTracks();
+            
+            if (tracksToRelay.length === 0) {
+                showToast(`No ${trackType} track to relay`, 'error');
+                return;
+            }
+            
+            console.log(`Relaying ${trackType} from ${sourceViewerId} to other viewers`);
+            console.log('Tracks to relay:', tracksToRelay.map(t => t.kind));
+            
+            // For each viewer (except the source), add the tracks and send offer
+            for (const [viewerId, viewer] of state.viewers) {
+                if (viewerId === sourceViewerId) continue; // Don't relay back to source
+                
+                console.log(`Setting up relay to viewer: ${viewerId}`);
+                
+                let pc = state.connections.get(viewerId);
+                
+                // If no connection exists, create one
+                if (!pc) {
+                    console.log(`Creating new connection for relay to ${viewerId}`);
+                    pc = new RTCPeerConnection({ iceServers: CONFIG.iceServers, iceCandidatePoolSize: CONFIG.iceCandidatePoolSize });
+                    state.connections.set(viewerId, pc);
+                    
+                    pc.onicecandidate = (event) => {
+                        if (event.candidate) {
+                            state.signaling.send('ice-candidate', event.candidate, viewerId);
+                        }
+                    };
+                    
+                    pc.onconnectionstatechange = () => {
+                        console.log(`Relay connection state with ${viewerId}:`, pc.connectionState);
+                    };
+                    
+                    pc.oniceconnectionstatechange = () => {
+                        console.log(`Relay ICE state with ${viewerId}:`, pc.iceConnectionState);
+                    };
+                }
+                
+                try {
+                    // Add tracks to the connection
+                    tracksToRelay.forEach(track => {
+                        // Check if track already added
+                        const senders = pc.getSenders();
+                        const existingSender = senders.find(s => s.track === track);
+                        if (!existingSender) {
+                            console.log(`Adding ${track.kind} track to connection with ${viewerId}`);
+                            const sender = pc.addTrack(track, viewerStream);
+                            
+                            // Store sender for later removal
+                            if (!state.relayConnections.has(viewerId)) {
+                                state.relayConnections.set(viewerId, { senders: [] });
+                            }
+                            state.relayConnections.get(viewerId).senders.push(sender);
+                        } else {
+                            console.log(`Track already exists in connection with ${viewerId}`);
+                        }
+                    });
+                    
+                    // Create and send offer
+                    const offer = await pc.createOffer();
+                    await pc.setLocalDescription(offer);
+                    console.log(`Sending relay offer to ${viewerId}`);
+                    state.signaling.send('offer', pc.localDescription, viewerId);
+                    
+                } catch (err) {
+                    console.error(`Error relaying to ${viewerId}:`, err);
+                }
+            }
+        }
+        
+        // Stop relaying viewer stream
+        async function stopRelayToViewers(trackType) {
+            const sourceViewerId = controlState.currentViewerId;
+            if (!sourceViewerId) return;
+            
+            console.log(`Stopping relay of ${trackType} from ${sourceViewerId}`);
+            
+            // For each viewer with relay connection, remove the tracks
+            for (const [viewerId, relayInfo] of state.relayConnections) {
+                if (viewerId === sourceViewerId) continue;
+                
+                const pc = state.connections.get(viewerId);
+                if (!pc) continue;
+                
+                try {
+                    // Remove senders for this track type
+                    const sendersToRemove = relayInfo.senders.filter(s => {
+                        if (!s.track) return false;
+                        return trackType === 'audio' ? s.track.kind === 'audio' : s.track.kind === 'video';
+                    });
+                    
+                    for (const sender of sendersToRemove) {
+                        pc.removeTrack(sender);
+                        const idx = relayInfo.senders.indexOf(sender);
+                        if (idx > -1) relayInfo.senders.splice(idx, 1);
+                    }
+                    
+                    // Renegotiate if we removed tracks
+                    if (sendersToRemove.length > 0) {
+                        const offer = await pc.createOffer();
+                        await pc.setLocalDescription(offer);
+                        state.signaling.send('offer', pc.localDescription, viewerId);
+                    }
+                    
+                } catch (err) {
+                    console.error(`Error stopping relay to ${viewerId}:`, err);
+                }
+            }
+        }
+
+        // Kick current viewer from streaming
+        function kickCurrentViewer() {
+            if (controlState.currentViewerId) {
+                kickViewerStream(controlState.currentViewerId);
+            }
+        }
+
+        // === VIEWER CONTROLS ===
+
+        // Toggle mute for host stream on viewer side
+        function toggleViewerHostMute() {
+            const video = document.getElementById('viewerHostVideo');
+            controlState.viewerHostMuted = !controlState.viewerHostMuted;
+            video.muted = controlState.viewerHostMuted;
+            
+            const btn = document.getElementById('viewerHostMuteBtn');
+            btn.textContent = controlState.viewerHostMuted ? '🔇' : '🔊';
+            btn.classList.toggle('muted', controlState.viewerHostMuted);
+        }
+
+        // Set host stream volume on viewer side
+        function setViewerHostVolume(value) {
+            const video = document.getElementById('viewerHostVideo');
+            video.volume = value / 100;
+            
+            if (value > 0 && controlState.viewerHostMuted) {
+                controlState.viewerHostMuted = false;
+                video.muted = false;
+                document.getElementById('viewerHostMuteBtn').textContent = '🔊';
+                document.getElementById('viewerHostMuteBtn').classList.remove('muted');
+            }
+        }
+
+        // Toggle fullscreen for viewer
+        function toggleViewerFullscreen() {
+            const video = document.getElementById('viewerHostVideo');
+            if (document.fullscreenElement) {
+                document.exitFullscreen();
+            } else {
+                video.requestFullscreen().catch(err => {
+                    showToast('Fullscreen not available', 'error');
+                });
+            }
+        }
+
+        // Toggle viewer's own microphone (when streaming to host)
+        function toggleViewerOwnMic() {
+            if (!state.localStream) return;
+            
+            const audioTracks = state.localStream.getAudioTracks();
+            controlState.viewerOwnMicEnabled = !controlState.viewerOwnMicEnabled;
+            
+            audioTracks.forEach(track => {
+                track.enabled = controlState.viewerOwnMicEnabled;
+            });
+            
+            const btn = document.getElementById('viewerOwnMicBtn');
+            btn.classList.toggle('muted', !controlState.viewerOwnMicEnabled);
+            btn.textContent = controlState.viewerOwnMicEnabled ? '🎤' : '🔇';
+            
+            showToast(controlState.viewerOwnMicEnabled ? 'Microphone enabled' : 'Microphone muted', 'info');
+        }
+
+        // Toggle viewer's own camera (when streaming to host)
+        function toggleViewerOwnCam() {
+            if (!state.localStream) return;
+            
+            const videoTracks = state.localStream.getVideoTracks();
+            controlState.viewerOwnCamEnabled = !controlState.viewerOwnCamEnabled;
+            
+            videoTracks.forEach(track => {
+                track.enabled = controlState.viewerOwnCamEnabled;
+            });
+            
+            const btn = document.getElementById('viewerOwnCamBtn');
+            btn.classList.toggle('muted', !controlState.viewerOwnCamEnabled);
+            btn.textContent = controlState.viewerOwnCamEnabled ? '📹' : '📷';
+            
+            showToast(controlState.viewerOwnCamEnabled ? 'Camera enabled' : 'Camera disabled', 'info');
+        }
+        
+        // Toggle viewer's own audio monitor (hear your own stream)
+        function toggleViewerOwnMonitor() {
+            const video = document.getElementById('viewerMyStreamVideo');
+            controlState.viewerOwnMonitorEnabled = !controlState.viewerOwnMonitorEnabled;
+            
+            video.muted = !controlState.viewerOwnMonitorEnabled;
+            
+            if (controlState.viewerOwnMonitorEnabled) {
+                const volume = document.getElementById('viewerOwnMonitorVolume').value;
+                video.volume = volume / 100;
+            }
+            
+            const btn = document.getElementById('viewerOwnMonitorBtn');
+            btn.classList.toggle('active', controlState.viewerOwnMonitorEnabled);
+            btn.textContent = controlState.viewerOwnMonitorEnabled ? '🔊' : '🔇';
+            
+            showToast(controlState.viewerOwnMonitorEnabled ? 'Preview audio on' : 'Preview audio off', 'info');
+        }
+        
+        // Set viewer's own monitor volume
+        function setViewerOwnMonitorVolume(value) {
+            const video = document.getElementById('viewerMyStreamVideo');
+            video.volume = value / 100;
+            
+            if (value > 0 && !controlState.viewerOwnMonitorEnabled) {
+                controlState.viewerOwnMonitorEnabled = true;
+                video.muted = false;
+                document.getElementById('viewerOwnMonitorBtn').textContent = '🔊';
+                document.getElementById('viewerOwnMonitorBtn').classList.add('active');
+            }
+        }
+
+        // Show/hide controls based on stream state
+        function updateHostControlsVisibility() {
+            const hostControls = document.getElementById('hostStreamControls');
+            if (state.isStreaming && state.activeTab === 'host-stream') {
+                hostControls.style.display = 'flex';
+            } else if (!state.isStreaming) {
+                hostControls.style.display = 'none';
+            }
+        }
+
+        function updateViewerControlsVisibility() {
+            const hostControls = document.getElementById('viewerHostControls');
+            const ownControls = document.getElementById('viewerOwnStreamControls');
+            
+            // Show host controls when receiving host stream
+            const hostVideo = document.getElementById('viewerHostVideo');
+            if (hostVideo.srcObject && hostVideo.style.display !== 'none') {
+                hostControls.style.display = 'flex';
+            } else {
+                hostControls.style.display = 'none';
+            }
+            
+            // Show own controls when streaming to host
+            if (state.localStream) {
+                ownControls.style.display = 'flex';
+            } else {
+                ownControls.style.display = 'none';
+            }
+        }
+
+        // ==========================================
+        // Utility Functions
+        // ==========================================
+
+        function updateConnectionStatus(type, text) {
+            const dot = document.getElementById('connectionStatus');
+            const textEl = document.getElementById('connectionText');
+            
+            dot.className = 'status-dot';
+            if (type === 'offline') dot.classList.add('offline');
+            if (type === 'streaming') dot.classList.add('streaming');
+            
+            textEl.textContent = text;
+        }
+
+        // Check URL params on load
+        window.addEventListener('load', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            const sessionFromUrl = urlParams.get('session');
+            if (sessionFromUrl) {
+                selectRole('viewer');
+            }
+        });
+
+        // Handle page unload
+        window.addEventListener('beforeunload', () => {
+            if (state.signaling) {
+                state.signaling.send('leave', {});
+            }
+        });
+    </script>
+</body>
+</html>
