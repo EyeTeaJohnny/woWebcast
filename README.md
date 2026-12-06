@@ -254,7 +254,7 @@ When host relays another viewer's stream:
 
 ---
 ## Ensure you have npm package manager and node installed:
-## START WEBCAST signaling server directly from folder with: npm install ws && npm install && node signaling-server.js 3000
+## START WEBCAST signaling server directly from folder with: npm install ws && npm install && node signaling-server.js 3000 (or nay port number you choose that is free/open on your system).
 
 
 ## UI/UX Flow
