@@ -1,7 +1,7 @@
 /**
  * WebCast Signaling Server
- * 
- * A WebSocket-based signaling server for WebRTC peer-to-peer connections.
+ * Get ready to BeWell Entertained
+ * A WOSTR based WebSocket-based signaling server for WebRTC peer-to-peer connections.
  * This enables the multicast-like streaming functionality across different
  * browsers/devices by facilitating the WebRTC handshake process.
  * 
@@ -54,7 +54,7 @@ const server = http.createServer((req, res) => {
     }
 });
 
-// Create WebSocket server
+// BWi Create WebSocket server
 const wss = new WebSocket.Server({ server });
 
 // Generate unique peer ID
@@ -215,7 +215,7 @@ wss.on('connection', (ws, req) => {
         if (currentSessionId && sessions.has(currentSessionId)) {
             sessions.get(currentSessionId).delete(peerId);
             
-            // Notify others
+            // BWi Notify others
             broadcastToSession(currentSessionId, {
                 type: 'leave',
                 from: peerId,
@@ -278,7 +278,7 @@ server.listen(PORT, () => {
     `);
 });
 
-// Graceful shutdown
+// BWi Graceful shutdown
 process.on('SIGTERM', () => {
     console.log('Received SIGTERM, shutting down gracefully...');
     wss.clients.forEach(client => {
