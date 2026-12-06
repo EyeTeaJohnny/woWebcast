@@ -13,6 +13,8 @@
 10. [Deployment Scenarios](#deployment-scenarios)
 
 ---
+##Ensure you have npm package manager and node installed:
+##START WEBCAST signaling server directly from folder with: npm install ws && npm install && node signaling-server.js 3000
 
 ## Overview
 
